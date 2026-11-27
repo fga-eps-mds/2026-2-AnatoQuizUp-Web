@@ -92,4 +92,28 @@ export const testAluno = createLoginFixture({
   expectedText: /Universidade de Brasília/i,
 });
 
+// Alunos de teste dos E2E de loja e avatar (E2E.04). Criados pelos seeds
+// `seed-e2e-loja-avatar.ts` do Usuario-Service e do Quiz-Service, com os mesmos ids.
+const alunoLojaAvatar = (storageName: string, email: string) =>
+  createLoginFixture({
+    storageName,
+    email,
+    pass: '123456',
+    expectedUrl: '**/aluno/home',
+    expectedText: /Universidade de Brasília/i,
+  });
+
+// 5000 ATP e nenhum item de avatar: compra itens.
+export const testAlunoComSaldo = alunoLojaAvatar('aluno-loja-saldo', 'loja.saldo@seed.com');
+
+// 0 ATP: tenta comprar sem saldo.
+export const testAlunoSemSaldo = alunoLojaAvatar('aluno-loja-sem-saldo', 'loja.semsaldo@seed.com');
+
+// Possui trancas, chapeu-cowboy, luva-goleiro, bota-coturno e o fundo Azul Noturno
+// equipado; o avatar salvo ja usa o cabelo trancas.
+export const testAlunoComItens = alunoLojaAvatar('aluno-avatar-itens', 'avatar.itens@seed.com');
+
+// Comprou o item legado "Coruja" (60 ATP), removido da loja com reembolso: saldo 100.
+export const testAlunoComItemLegado = alunoLojaAvatar('aluno-loja-legado', 'loja.legado@seed.com');
+
 export { expect } from '@playwright/test';
