@@ -9,6 +9,27 @@ export type ExameCasoOsce = {
   resultado: string;
 };
 
+export type ItemChecklist = {
+  dominio: string;
+  nome: string;
+  criterioCompleto: string;
+  criterioParcial?: string | null;
+  peso: 1 | 2;
+  critico: boolean;
+  comentarioFeedback?: string | null;
+};
+
+export type ConfiguracaoAvaliacao = {
+  faixaExcelente: number;
+  faixaBom: number;
+  faixaSuficiente: number;
+  faixaLimitrofe: number;
+  corteAprovacao: number;
+  itemCriticoReprova: boolean;
+  escalaGlobal: string[];
+  liberarResultado: boolean;
+};
+
 // Caso como a API devolve: todo campo de conteudo e opcional (rascunho parcial).
 export type CasoOsce = {
   id: string;
@@ -26,11 +47,15 @@ export type CasoOsce = {
   exameFisico: string | null;
   status: CasoOsceStatus;
   exames: ExameCasoOsce[];
+  itensChecklist?: ItemChecklist[];
+  configuracaoAvaliacao?: ConfiguracaoAvaliacao | null;
   criadoEm: string;
 };
 
-// Payload de criacao/edicao: os mesmos campos de conteudo, todos opcionais.
-export type SalvarCasoOsce = Partial<Omit<CasoOsce, 'id' | 'status' | 'criadoEm'>>;
+// O checklist e a configuracao tem endpoints proprios.
+export type SalvarCasoOsce = Partial<
+  Omit<CasoOsce, 'id' | 'status' | 'criadoEm' | 'itensChecklist' | 'configuracaoAvaliacao'>
+>;
 
 // Valores do formulario do editor (um pouco mais amigavel que o DTO da API:
 // idade como string pra nao lutar com o input number vazio).
