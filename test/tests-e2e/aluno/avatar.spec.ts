@@ -49,4 +49,24 @@ test.describe('Editor de avatar e personalização do perfil', () => {
     await expect(painelDoEditor(page).getByRole('button', { name: 'Chapéu de Cowboy', exact: true }))
       .toHaveAttribute('aria-pressed', 'true');
   });
+
+  test('Cabelo, acessório, luva e calçado salvos ao mesmo tempo aparecem juntos', async ({ page }) => {
+    await abrirEditor(page);
+    const painel = painelDoEditor(page);
+
+    await painel.getByRole('tab', { name: 'Aparência' }).click();
+    await painel.getByRole('button', { name: 'Tranças', exact: true }).click();
+    await painel.getByRole('tab', { name: 'Acessórios' }).click();
+    await painel.getByRole('button', { name: 'Chapéu de Cowboy', exact: true }).click();
+    await painel.getByRole('button', { name: 'Goleiro', exact: true }).click();
+    await painel.getByRole('tab', { name: 'Calçados' }).click();
+    await painel.getByRole('button', { name: 'Coturno', exact: true }).click();
+    await salvarEditor(page);
+
+    await page.reload();
+    const avatar = avatarDoEditor(page);
+    for (const imagem of [IMAGEM.trancas, IMAGEM.chapeuCowboy, IMAGEM.luvaGoleiro, IMAGEM.botaCoturno]) {
+      await expect(imagemNoAvatar(avatar, imagem)).toHaveCount(1);
+    }
+  });
 });
