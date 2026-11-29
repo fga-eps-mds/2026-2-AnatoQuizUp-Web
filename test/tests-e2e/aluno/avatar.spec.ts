@@ -12,6 +12,9 @@ const IMAGEM = {
   bone: 'acessorio-bone',
 };
 
+// Fundo Azul Noturno (#0A1128), equipado no seed.
+const COR_FUNDO_AZUL_NOTURNO = 'rgb(10, 17, 40)';
+
 const imagemNoAvatar = (avatar: Locator, nomeArquivo: string) => avatar.locator(`img[src*="${nomeArquivo}"]`);
 
 const avatarDoEditor = (page: Page) => page.getByRole('region', { name: 'Seu avatar' }).locator('[data-fundo]');
@@ -119,5 +122,20 @@ test.describe('Editor de avatar e personalização do perfil', () => {
     const naoComprado = await page.request.put(url, { headers, data: comItem('bone') });
     expect(naoComprado.status()).toBe(403);
     expect(await aparenciaSalva()).toMatchObject({ cabelo: 'trancas', acessorio: 'chapeu-cowboy' });
+  });
+
+  test('O avatar e o fundo equipado aparecem no menu lateral, no perfil e no editor', async ({ page }) => {
+    const conferir = async (avatar: Locator) => {
+      await expect(avatar).toHaveAttribute('data-fundo', 'personalizado');
+      await expect(avatar).toHaveCSS('background-color', COR_FUNDO_AZUL_NOTURNO);
+      await expect(imagemNoAvatar(avatar, IMAGEM.trancas)).toHaveCount(1);
+    };
+
+    await page.goto('/aluno/perfil');
+    await conferir(page.getByRole('button').filter({ hasText: 'Meu Perfil' }).locator('[data-fundo]'));
+    await conferir(page.getByRole('region', { name: 'Identidade do aluno' }).locator('[data-fundo]'));
+
+    await page.goto('/aluno/perfil/avatar');
+    await conferir(avatarDoEditor(page));
   });
 });
