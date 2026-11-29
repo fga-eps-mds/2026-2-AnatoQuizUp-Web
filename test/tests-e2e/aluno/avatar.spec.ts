@@ -138,4 +138,33 @@ test.describe('Editor de avatar e personalização do perfil', () => {
     await page.goto('/aluno/perfil/avatar');
     await conferir(avatarDoEditor(page));
   });
+
+  test('A personalização do perfil só tem Molduras, Títulos e Fundos, com prévia dos itens não comprados', async ({ page }) => {
+    await page.goto('/aluno/perfil/personalizar');
+    const aba = (nome: string) => page.getByRole('button', { name: new RegExp(`^${nome} \\d+$`) });
+
+    for (const removida of ['Ícones', 'Avatares', 'Aparência']) {
+      await expect(aba(removida)).toHaveCount(0);
+    }
+
+    for (const nome of ['Molduras', 'Títulos', 'Fundos']) {
+      await aba(nome).click();
+      await expect(page.getByRole('heading', { name: nome, level: 2 })).toBeVisible();
+
+      // Itens nao comprados: desenhados como os possuidos (sem <img>), e nao como imagem quebrada.
+      const bloqueados = page.getByRole('button').filter({ hasText: 'Adquira na loja' });
+      await expect(bloqueados.first()).toBeVisible();
+      await expect(bloqueados.locator('img')).toHaveCount(0);
+    }
+
+    // O fundo do seed aparece como possuido e em uso.
+    await expect(page.getByRole('button').filter({ hasText: 'Azul Noturno' })).toContainText('Equipado');
+
+    const imagensQuebradas = await page.locator('img').evaluateAll((imagens) =>
+      (imagens as HTMLImageElement[])
+        .filter((imagem) => imagem.complete && imagem.naturalWidth === 0)
+        .map((imagem) => imagem.getAttribute('src')),
+    );
+    expect(imagensQuebradas).toEqual([]);
+  });
 });
