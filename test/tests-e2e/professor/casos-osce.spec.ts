@@ -2,13 +2,12 @@ import { testProfessor as test, expect } from '../../../playwright/login.fixture
 
 const CASOS_OSCE_ENDPOINT = 'http://localhost:14000/api/v1/casos-osce';
 
-// O efeito de carregamento do editor (cria ou busca o caso) roda em
-// StrictMode, que o invoca duas vezes em desenvolvimento; a segunda chamada
-// pode resolver depois que ja comecamos a preencher o passo 1 e sobrescrever
-// o formulario. Da um respiro pra essa corrida assentar antes de digitar.
-// ponytail: workaround de teste pra uma corrida do efeito em StrictMode; tratar
-// na tela (useRef de guarda ou AbortController) deixaria esse espera inutil.
-const aguardarEditorEstavel = (page: import('@playwright/test').Page) => page.waitForTimeout(400);
+// O efeito de carregamento do editor (cria ou busca o caso) chama
+// setFormValues quando a requisicao resolve; se comecarmos a preencher o
+// passo 1 antes disso, essa resolucao sobrescreve o que ja digitamos. Espera
+// a rede assentar (sem requisicoes novas por 500ms) antes de interagir com o
+// formulario, em vez de uma espera fixa.
+const aguardarEditorEstavel = (page: import('@playwright/test').Page) => page.waitForLoadState('networkidle');
 
 // Limpeza via API direta: evita depender de localizar a linha de um rascunho
 // sem titulo (campo obrigatorio vazio) na tabela.
@@ -136,7 +135,10 @@ test.describe('Casos OSCE (professor)', () => {
     const linha = page.getByRole('row').filter({ hasText: titulo });
     await linha.getByRole('button', { name: 'Continuar' }).click();
     await page.waitForURL(/\/professor\/osce\/.+\/editar/);
-    await aguardarEditorEstavel(page);
+    // Espera o titulo real (ja salvo) aparecer no cabecalho: condicao mais
+    // precisa que "rede ociosa" pra essa reentrada, onde ja sabemos o valor
+    // esperado e a tela da lista anterior nao pode mais estar presente.
+    await expect(page.getByRole('heading', { name: titulo })).toBeVisible();
 
     // Passo 1 recarregado com os dados salvos.
     await expect(page.getByLabel(/título/i)).toHaveValue(titulo);
