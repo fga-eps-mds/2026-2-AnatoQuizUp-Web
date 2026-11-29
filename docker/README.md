@@ -114,6 +114,21 @@ Os principais serviços ficam expostos nas seguintes portas:
 
 ---
 
+## Alunos de teste da loja e do avatar
+
+Os seeds E2E do Usuario-Service e do Quiz-Service criam quatro alunos para os testes de loja e avatar (senha `123456`), com fixtures prontas em `playwright/login.fixtures.ts`:
+
+| Fixture | E-mail | Estado inicial |
+| --- | --- | --- |
+| `testAlunoComSaldo` | `loja.saldo@seed.com` | 5000 ATP, sem itens de avatar |
+| `testAlunoSemSaldo` | `loja.semsaldo@seed.com` | 0 ATP |
+| `testAlunoComItens` | `avatar.itens@seed.com` | um cabelo, um acessório, uma luva e um calçado comprados, fundo Azul Noturno equipado, avatar com o cabelo `trancas` |
+| `testAlunoComItemLegado` | `loja.legado@seed.com` | comprou o item legado "Coruja" (60 ATP), removido da loja com reembolso: saldo 100 |
+
+Cenários que compram, equipam ou salvam o avatar devem restaurar esses alunos antes de rodar, com `restaurarAlunosLojaAvatar()` (`playwright/lojaAvatar.e2e.ts`). A função executa `npm run prisma:seed:e2e:loja-avatar` dentro dos containers `anatoquizup-backend-user` e `anatoquizup-backend-quiz` e só mexe nesses quatro alunos.
+
+---
+
 # Formas de executar os testes E2E
 
 Existem três formas de executar os testes.
