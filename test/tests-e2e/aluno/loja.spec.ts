@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import {
   expect,
+  testAlunoComItemLegado,
   testAlunoComSaldo,
   testAlunoSemSaldo,
 } from '../../../playwright/login.fixtures';
@@ -28,6 +29,12 @@ const ITENS_POR_FILTRO = {
 } as const;
 
 type Filtro = keyof typeof ITENS_POR_FILTRO;
+
+// Itens legados removidos na US39 (icones de perfil e avatares ilustrados do seed E2E).
+const ITENS_LEGADOS = [
+  'Coruja', 'Coração', 'AnatoQuiz Dourado', 'Explorador da Anatomia',
+  'Modo Tédio', 'Mundo da Lua', 'Nerd de Plantão', 'O Estudioso',
+];
 
 // Um item de cada tipo de avatar, com o preco do catalogo.
 const COMPRAS = [
@@ -176,6 +183,33 @@ testAlunoSemSaldo.describe('Loja: aluno sem saldo', () => {
     await expect(saldoDaLoja(page)).toHaveText('0 ATP');
     await filtro(page, 'Meu Inventário').click();
     await expect(page.getByText('Você ainda não possui itens. Compre algo na loja!')).toBeVisible();
+    await filtro(page, 'Histórico').click();
+    await expect(page.getByText('Você ainda não possui compras ou utilizações registradas.')).toBeVisible();
+  });
+});
+
+testAlunoComItemLegado.describe('Loja: itens legados', () => {
+  testAlunoComItemLegado.beforeEach(() => restaurarAlunosLojaAvatar());
+
+  testAlunoComItemLegado('Itens legados não aparecem e o aluno que tinha um recebeu o reembolso', async ({ page }) => {
+    await abrirLoja(page);
+
+    // Saldo do seed (40) + 60 ATP devolvidos pela Coruja.
+    await expect(saldoDaLoja(page)).toHaveText('100 ATP');
+
+    await expect(filtro(page, 'Ícones')).toHaveCount(0);
+    await expect(filtro(page, 'Avatares')).toHaveCount(0);
+
+    await filtro(page, 'Todos').click();
+    const nomesNoCatalogo = await nomesDosCards(page).allInnerTexts();
+    expect(nomesNoCatalogo.length).toBeGreaterThan(0);
+    for (const legado of ITENS_LEGADOS) {
+      expect(nomesNoCatalogo).not.toContain(legado);
+    }
+
+    await filtro(page, 'Meu Inventário').click();
+    await expect(page.getByText('Você ainda não possui itens. Compre algo na loja!')).toBeVisible();
+
     await filtro(page, 'Histórico').click();
     await expect(page.getByText('Você ainda não possui compras ou utilizações registradas.')).toBeVisible();
   });
