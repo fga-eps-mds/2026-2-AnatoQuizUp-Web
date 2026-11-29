@@ -69,4 +69,25 @@ test.describe('Editor de avatar e personalização do perfil', () => {
       await expect(imagemNoAvatar(avatar, imagem)).toHaveCount(1);
     }
   });
+
+  test('Item não comprado não é equipado e o editor indica a Loja', async ({ page }) => {
+    await abrirEditor(page);
+    const painel = painelDoEditor(page);
+
+    await painel.getByRole('tab', { name: 'Acessórios' }).click();
+    const bone = painel.getByRole('button', { name: 'Boné (adquira na loja)' });
+    // O item aparece como desabilitado (aria-disabled), mas continua clicavel para
+    // explicar que ele esta na Loja; por isso o clique e forcado.
+    await expect(bone).toHaveAttribute('aria-disabled', 'true');
+    await bone.click({ force: true });
+
+    await expect(painel.getByRole('status')).toHaveText('Boné ainda não é seu. Ele está disponível na Loja.');
+    await expect(bone).toHaveAttribute('aria-pressed', 'false');
+    await expect(imagemNoAvatar(avatarDoEditor(page), IMAGEM.bone)).toHaveCount(0);
+    await expect(painel.getByRole('button', { name: 'Salvar alterações' })).toBeDisabled();
+
+    await painel.getByRole('link', { name: 'Loja' }).click();
+    await expect(page).toHaveURL(/\/aluno\/loja$/);
+    await expect(page.getByRole('heading', { name: 'Loja Virtual' })).toBeVisible();
+  });
 });
