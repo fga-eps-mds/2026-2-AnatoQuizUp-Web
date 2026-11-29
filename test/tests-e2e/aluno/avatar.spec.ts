@@ -1,0 +1,52 @@
+import type { Locator, Page } from '@playwright/test';
+
+import { expect, testAlunoComItens as test } from '../../../playwright/login.fixtures';
+import { restaurarAlunosLojaAvatar } from '../../../playwright/lojaAvatar.e2e';
+
+// Imagens que o avatar desenha para cada item do aluno com itens (seed da E2E.04).
+const IMAGEM = {
+  trancas: 'cabelo-trancas',
+  chapeuCowboy: 'acessorio-chapeu-cowboy',
+  luvaGoleiro: 'luva-goleiro-posicao',
+  botaCoturno: 'bota-coturno-posicao',
+  bone: 'acessorio-bone',
+};
+
+const imagemNoAvatar = (avatar: Locator, nomeArquivo: string) => avatar.locator(`img[src*="${nomeArquivo}"]`);
+
+const avatarDoEditor = (page: Page) => page.getByRole('region', { name: 'Seu avatar' }).locator('[data-fundo]');
+
+const painelDoEditor = (page: Page) => page.getByRole('region', { name: 'Personalizar avatar' });
+
+async function abrirEditor(page: Page) {
+  await page.goto('/aluno/perfil/avatar');
+  await page.getByRole('button', { name: 'Editar aparência do avatar' }).click();
+  await expect(painelDoEditor(page)).toBeVisible();
+}
+
+async function salvarEditor(page: Page) {
+  await painelDoEditor(page).getByRole('button', { name: 'Salvar alterações' }).click();
+  await expect(page.getByText('Alterações salvas.')).toBeVisible();
+}
+
+test.describe('Editor de avatar e personalização do perfil', () => {
+  test.beforeEach(() => restaurarAlunosLojaAvatar());
+
+  test('Equipar e salvar um item comprado mantém o item ao recarregar', async ({ page }) => {
+    await abrirEditor(page);
+    await expect(imagemNoAvatar(avatarDoEditor(page), IMAGEM.chapeuCowboy)).toHaveCount(0);
+
+    const painel = painelDoEditor(page);
+    await painel.getByRole('tab', { name: 'Acessórios' }).click();
+    await painel.getByRole('button', { name: 'Chapéu de Cowboy', exact: true }).click();
+    await expect(imagemNoAvatar(avatarDoEditor(page), IMAGEM.chapeuCowboy)).toHaveCount(1);
+    await salvarEditor(page);
+
+    await page.reload();
+    await expect(imagemNoAvatar(avatarDoEditor(page), IMAGEM.chapeuCowboy)).toHaveCount(1);
+    await page.getByRole('button', { name: 'Editar aparência do avatar' }).click();
+    await painelDoEditor(page).getByRole('tab', { name: 'Acessórios' }).click();
+    await expect(painelDoEditor(page).getByRole('button', { name: 'Chapéu de Cowboy', exact: true }))
+      .toHaveAttribute('aria-pressed', 'true');
+  });
+});
