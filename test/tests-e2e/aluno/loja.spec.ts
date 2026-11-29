@@ -26,16 +26,34 @@ const ITENS_POR_FILTRO = {
   ],
 } as const;
 
+type Filtro = keyof typeof ITENS_POR_FILTRO;
+
+// Um item de cada tipo de avatar, com o preco do catalogo.
+const COMPRAS = [
+  { filtro: 'Cabelos', nome: 'Liso Castanho', preco: 120 },
+  { filtro: 'Acessórios', nome: 'Boné', preco: 150 },
+  { filtro: 'Luvas', nome: 'Boxe Azul', preco: 120 },
+  { filtro: 'Calçados', nome: 'Esportivo Vermelho', preco: 120 },
+] as const satisfies readonly { filtro: Filtro; nome: string; preco: number }[];
+
+const SALDO_INICIAL = 5000;
+
 async function abrirLoja(page: Page) {
   await page.goto('/aluno/loja');
   await expect(page.getByRole('heading', { name: 'Loja Virtual' })).toBeVisible();
   await expect(page.getByText('Carregando a loja...')).toHaveCount(0);
 }
 
+const saldoDaLoja = (page: Page) =>
+  page.getByText('Seu saldo', { exact: true }).locator('xpath=following-sibling::p[1]');
+
 const filtro = (page: Page, nome: string) =>
   page.getByRole('button', { name: new RegExp(`^${nome} \\d+$`) });
 
 const nomesDosCards = (page: Page) => page.locator('article h3');
+
+const card = (page: Page, nome: string) =>
+  page.locator('article').filter({ has: page.getByRole('heading', { name: nome, exact: true }) });
 
 testAlunoComSaldo.describe('Loja: aluno com saldo', () => {
   testAlunoComSaldo.beforeEach(() => restaurarAlunosLojaAvatar());
@@ -53,5 +71,46 @@ testAlunoComSaldo.describe('Loja: aluno com saldo', () => {
 
     await expect(filtro(page, 'Ícones')).toHaveCount(0);
     await expect(filtro(page, 'Avatares')).toHaveCount(0);
+  });
+
+  testAlunoComSaldo('Comprar um item de cada tipo desconta o saldo e registra no inventário e no histórico', async ({ page }) => {
+    await abrirLoja(page);
+    await expect(saldoDaLoja(page)).toHaveText(`${SALDO_INICIAL} ATP`);
+
+    let saldoEsperado = SALDO_INICIAL;
+
+    for (const compra of COMPRAS) {
+      await filtro(page, compra.filtro).click();
+      await card(page, compra.nome).getByRole('button', { name: 'Comprar' }).click();
+
+      const confirmacao = page.getByRole('dialog', { name: 'Você está comprando:' });
+      await expect(confirmacao.getByText(`${saldoEsperado - compra.preco} ATP`)).toBeVisible();
+      await confirmacao.getByRole('button', { name: 'Comprar' }).click();
+
+      saldoEsperado -= compra.preco;
+      const resultado = page.getByRole('alertdialog', { name: 'Compra concluída' });
+      await expect(resultado).toContainText(`${compra.nome} foi adicionado ao seu inventário.`);
+      await resultado.getByRole('button', { name: 'Continuar comprando' }).click();
+
+      await expect(saldoDaLoja(page)).toHaveText(`${saldoEsperado} ATP`);
+      await expect(card(page, compra.nome).getByText('Adquirido')).toBeVisible();
+    }
+
+    // Depois de recarregar, o saldo vem do servidor: cada compra foi cobrada uma unica vez.
+    await page.reload();
+    await abrirLoja(page);
+    await expect(saldoDaLoja(page)).toHaveText(`${SALDO_INICIAL - 510} ATP`);
+
+    await filtro(page, 'Meu Inventário').click();
+    expect((await nomesDosCards(page).allInnerTexts()).sort()).toEqual(COMPRAS.map((c) => c.nome).sort());
+
+    await filtro(page, 'Histórico').click();
+    const historico = page.getByRole('list', { name: 'Histórico da loja' }).getByRole('listitem');
+    await expect(historico).toHaveCount(COMPRAS.length);
+    for (const compra of COMPRAS) {
+      const evento = historico.filter({ hasText: compra.nome });
+      await expect(evento).toContainText('Compra de 1 unidade');
+      await expect(evento).toContainText(`-${compra.preco} ATP`);
+    }
   });
 });
