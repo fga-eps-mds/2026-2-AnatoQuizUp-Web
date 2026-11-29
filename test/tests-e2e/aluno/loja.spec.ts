@@ -114,6 +114,46 @@ testAlunoComSaldo.describe('Loja: aluno com saldo', () => {
       await expect(evento).toContainText(`-${compra.preco} ATP`);
     }
   });
+
+  testAlunoComSaldo('Pré-visualizar um item no avatar e sair sem comprar não altera nada', async ({ page }) => {
+    await abrirLoja(page);
+    await filtro(page, 'Acessórios').click();
+    await card(page, 'Chapéu de Cowboy').getByRole('button', { name: 'Pré-visualizar Chapéu de Cowboy' }).click();
+
+    const modal = page.getByRole('dialog', { name: 'Você está comprando:' });
+    const previa = modal.locator('figure');
+    const chapeuNoAvatar = previa.locator('img[src*="acessorio-chapeu-cowboy"]');
+
+    // Com o item: o avatar do aluno aparece com o chapeu.
+    await expect(previa.getByText('Como fica no seu avatar')).toBeVisible();
+    await expect(previa.getByRole('img', { name: 'Avatar de você' })).toBeVisible();
+    await expect(chapeuNoAvatar).toHaveCount(1);
+
+    // Como esta agora: o avatar salvo, sem o chapeu.
+    await previa.getByRole('button', { name: 'Como está agora' }).click();
+    await expect(previa.getByText('Seu avatar como está agora')).toBeVisible();
+    await expect(chapeuNoAvatar).toHaveCount(0);
+
+    await previa.getByRole('button', { name: 'Com o item' }).click();
+    await expect(chapeuNoAvatar).toHaveCount(1);
+
+    await modal.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(modal).toHaveCount(0);
+
+    // Nada mudou no servidor: saldo, inventario e aparencia salva.
+    await page.reload();
+    await abrirLoja(page);
+    await expect(saldoDaLoja(page)).toHaveText(`${SALDO_INICIAL} ATP`);
+    await filtro(page, 'Acessórios').click();
+    await expect(card(page, 'Chapéu de Cowboy').getByRole('button', { name: 'Comprar' })).toBeVisible();
+    await card(page, 'Chapéu de Cowboy').getByRole('button', { name: 'Pré-visualizar Chapéu de Cowboy' }).click();
+    await previa.getByRole('button', { name: 'Como está agora' }).click();
+    await expect(chapeuNoAvatar).toHaveCount(0);
+    await modal.getByRole('button', { name: 'Cancelar' }).click();
+
+    await filtro(page, 'Meu Inventário').click();
+    await expect(page.getByText('Você ainda não possui itens. Compre algo na loja!')).toBeVisible();
+  });
 });
 
 testAlunoSemSaldo.describe('Loja: aluno sem saldo', () => {
