@@ -12,6 +12,10 @@ export const criarConfiguracaoVazia = (): ConfiguracaoAvaliacao => ({
   liberarResultado: true,
 });
 
+// Indica que o professor ainda nao mexeu nas regras (nada a salvar).
+export const regrasNotaEmBranco = (c: ConfiguracaoAvaliacao): boolean =>
+  JSON.stringify(c) === JSON.stringify(criarConfiguracaoVazia());
+
 const percentualValido = (valor: number) => Number.isInteger(valor) && valor >= 0 && valor <= 100;
 
 // Mesmas regras do Quiz-Service. Devolve a mensagem de erro ou null.

@@ -2,6 +2,8 @@ jest.mock("../../../../../src/features/manage-casos-osce/model/casoOsceService",
   criarCasoOsce: jest.fn(),
   buscarCasoOscePorId: jest.fn(),
   atualizarCasoOsce: jest.fn(),
+  salvarChecklist: jest.fn(),
+  salvarConfiguracaoAvaliacao: jest.fn(),
 }));
 
 import { render, screen, waitFor } from "@testing-library/react";
@@ -11,6 +13,8 @@ import {
   atualizarCasoOsce,
   buscarCasoOscePorId,
   criarCasoOsce,
+  salvarChecklist,
+  salvarConfiguracaoAvaliacao,
 } from "../../../../../src/features/manage-casos-osce/model/casoOsceService";
 import type { CasoOsce } from "../../../../../src/features/manage-casos-osce/model/types";
 import { CasoOsceEditorPage } from "../../../../../src/pages/professor/osce/ui/CasoOsceEditorPage";
@@ -18,6 +22,8 @@ import { CasoOsceEditorPage } from "../../../../../src/pages/professor/osce/ui/C
 const criarCasoOsceMock = criarCasoOsce as jest.Mock;
 const buscarCasoOscePorIdMock = buscarCasoOscePorId as jest.Mock;
 const atualizarCasoOsceMock = atualizarCasoOsce as jest.Mock;
+const salvarChecklistMock = salvarChecklist as jest.Mock;
+const salvarConfiguracaoMock = salvarConfiguracaoAvaliacao as jest.Mock;
 
 const casoBase: CasoOsce = {
   id: "caso-1",
@@ -160,17 +166,53 @@ describe("CasoOsceEditorPage", () => {
         expect.objectContaining({ exames: [{ nome: "Hemograma", resultado: "Normal" }] }),
       ),
     );
-    // Passo 4: placeholder de avaliacao, sem campos.
-    expect(
-      await screen.findByText(/checklist e nota \(apenas visual, sem funcionalidade\)/i),
-    ).toBeInTheDocument();
+    // Passo 4: avaliacao do caso.
+    expect(await screen.findByText("Checklist de avaliação")).toBeInTheDocument();
 
-    const chamadasAntesDoConcluir = atualizarCasoOsceMock.mock.calls.length;
     await user.click(screen.getByRole("button", { name: /concluir rascunho/i }));
 
-    expect(screen.getByTestId("location")).toHaveTextContent("/professor/osce");
-    // Concluir no passo 4 nao dispara autosave (passo 4 nao tem payload).
-    expect(atualizarCasoOsceMock.mock.calls).toHaveLength(chamadasAntesDoConcluir);
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/professor/osce"));
+    expect(salvarChecklistMock).toHaveBeenCalledWith("caso-1", []);
+    // Regras em branco nao sao enviadas.
+    expect(salvarConfiguracaoMock).not.toHaveBeenCalled();
+  });
+
+  const irAoPasso4 = async (user: ReturnType<typeof userEvent.setup>) => {
+    buscarCasoOscePorIdMock.mockResolvedValue(casoBase);
+    atualizarCasoOsceMock.mockResolvedValue(casoBase);
+    renderEditor("/professor/osce/caso-1/editar");
+    await screen.findByDisplayValue("Dor torácica");
+    for (let i = 0; i < 3; i += 1) {
+      await user.click(screen.getByRole("button", { name: /próximo/i }));
+    }
+  };
+
+  it("salva as regras de nota e a liberacao ao concluir", async () => {
+    const user = userEvent.setup();
+    await irAoPasso4(user);
+
+    await user.click(screen.getByRole("button", { name: "Usar padrão" }));
+    await user.click(screen.getByRole("button", { name: "Não liberar" }));
+    await user.click(screen.getByRole("button", { name: /concluir rascunho/i }));
+
+    await waitFor(() =>
+      expect(salvarConfiguracaoMock).toHaveBeenCalledWith(
+        "caso-1",
+        expect.objectContaining({ corteAprovacao: 60, liberarResultado: false }),
+      ),
+    );
+  });
+
+  it("nao conclui com regras de nota incompletas", async () => {
+    const user = userEvent.setup();
+    await irAoPasso4(user);
+
+    await user.type(screen.getByLabelText("Excelente"), "90");
+    await user.click(screen.getByRole("button", { name: /concluir rascunho/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Preencha as faixas");
+    expect(screen.getByTestId("location")).toHaveTextContent("/professor/osce/caso-1/editar");
+    expect(salvarConfiguracaoMock).not.toHaveBeenCalled();
   });
 
   it("cancelar salva o passo atual e volta para a lista", async () => {
