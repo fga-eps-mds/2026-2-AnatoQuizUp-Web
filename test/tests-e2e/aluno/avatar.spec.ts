@@ -90,4 +90,34 @@ test.describe('Editor de avatar e personalização do perfil', () => {
     await expect(page).toHaveURL(/\/aluno\/loja$/);
     await expect(page.getByRole('heading', { name: 'Loja Virtual' })).toBeVisible();
   });
+
+  test('A API recusa com 403 o avatar com item não comprado, sem alterar a aparência salva', async ({ page }) => {
+    // Usa a mesma URL e o mesmo token da chamada que a tela faz ao abrir o editor.
+    const leituraDoAvatar = page.waitForRequest(
+      (requisicao) => requisicao.method() === 'GET' && requisicao.url().endsWith('/usuarios/meu-avatar'),
+    );
+    await page.goto('/aluno/perfil/avatar');
+    const requisicao = await leituraDoAvatar;
+    const url = requisicao.url();
+    const headers = { Authorization: (await requisicao.allHeaders()).authorization };
+
+    const aparenciaSalva = async () => (await (await page.request.get(url, { headers })).json()).dados;
+    const comItem = (acessorio: string) => ({
+      corCerebro: 'verde',
+      cabelo: 'trancas',
+      acessorio,
+      luva: null,
+      calcado: null,
+    });
+
+    // Item comprado: aceito.
+    const comprado = await page.request.put(url, { headers, data: comItem('chapeu-cowboy') });
+    expect(comprado.status()).toBe(200);
+    expect((await aparenciaSalva()).acessorio).toBe('chapeu-cowboy');
+
+    // Item nao comprado: recusado, e a aparencia salva continua a anterior.
+    const naoComprado = await page.request.put(url, { headers, data: comItem('bone') });
+    expect(naoComprado.status()).toBe(403);
+    expect(await aparenciaSalva()).toMatchObject({ cabelo: 'trancas', acessorio: 'chapeu-cowboy' });
+  });
 });
