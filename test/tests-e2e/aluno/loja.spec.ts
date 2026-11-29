@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import {
   expect,
   testAlunoComSaldo,
+  testAlunoSemSaldo,
 } from '../../../playwright/login.fixtures';
 import { restaurarAlunosLojaAvatar } from '../../../playwright/lojaAvatar.e2e';
 
@@ -112,5 +113,30 @@ testAlunoComSaldo.describe('Loja: aluno com saldo', () => {
       await expect(evento).toContainText('Compra de 1 unidade');
       await expect(evento).toContainText(`-${compra.preco} ATP`);
     }
+  });
+});
+
+testAlunoSemSaldo.describe('Loja: aluno sem saldo', () => {
+  testAlunoSemSaldo.beforeEach(() => restaurarAlunosLojaAvatar());
+
+  testAlunoSemSaldo('Tentar comprar sem saldo explica o motivo e não cobra nada', async ({ page }) => {
+    await abrirLoja(page);
+    await expect(saldoDaLoja(page)).toHaveText('0 ATP');
+
+    await filtro(page, 'Acessórios').click();
+    await card(page, 'Boné').getByRole('button', { name: 'Sem saldo' }).click();
+
+    const resultado = page.getByRole('alertdialog', { name: 'Saldo insuficiente' });
+    await expect(resultado).toContainText('Boné custa 150 ATP e você tem 0 ATP. Faltam 150 ATP. Nada foi cobrado.');
+    await resultado.getByRole('button', { name: 'Entendi' }).click();
+    await expect(resultado).toHaveCount(0);
+
+    await page.reload();
+    await abrirLoja(page);
+    await expect(saldoDaLoja(page)).toHaveText('0 ATP');
+    await filtro(page, 'Meu Inventário').click();
+    await expect(page.getByText('Você ainda não possui itens. Compre algo na loja!')).toBeVisible();
+    await filtro(page, 'Histórico').click();
+    await expect(page.getByText('Você ainda não possui compras ou utilizações registradas.')).toBeVisible();
   });
 });
