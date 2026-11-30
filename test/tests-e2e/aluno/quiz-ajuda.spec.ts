@@ -158,10 +158,8 @@ test.describe('Modal de Ajuda do quiz (desempenho da questão + saiba mais)', ()
   });
 
   // A API exige saibaMais nao vazio na criacao (schemaCriarQuestao do Quiz-Service),
-  // entao nao ha como preparar esse cenario via API publica. Precisa de uma questao
-  // seed no ambiente e2e do Quiz-Service com saibaMais nulo - pedido ja repassado
-  // a god/agente quiz; destravar este teste quando essa fixture existir.
-  test.skip('questão sem saiba mais mostra o aviso definido', () => {});
+  // entao nao ha como preparar esse cenario por aqui - ja coberto no unit test do
+  // modal (ChatAjudaModal.test.tsx: "mostra um aviso quando a questao nao tem saiba mais").
 
   test('trocar de questão (Próxima) e reabrir Ajuda mostra os dados da nova questão', async ({ page }) => {
     const tema = `Ajuda E2E Troca ${Date.now()}`;
