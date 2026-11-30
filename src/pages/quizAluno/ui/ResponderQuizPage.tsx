@@ -329,11 +329,7 @@ export const ResponderQuizPage = () => {
         {chatAjudaAberto && (
           <ChatAjudaModal
             onClose={() => setChatAjudaAberto(false)}
-            questaoAtual={{
-              tema: questaoAtual.tema?.nome,
-              dificuldade: questaoAtual.dificuldade,
-              enunciado: questaoAtual.enunciado,
-            }}
+            questaoId={questaoAtual.id}
           />
         )}
 
