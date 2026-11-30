@@ -8,10 +8,14 @@ test.describe('Fluxos de amizade do aluno', () => {
         await page.getByRole('textbox', { name: 'Buscar por nome ou nickname' }).click();
         await page.getByRole('textbox', { name: 'Buscar por nome ou nickname' }).fill('@pedrao');
         await page.getByRole('button', { name: 'Buscar', exact: true }).click();
-        await expect(page.getByRole('link', { name: 'PS Pedro Santos @pedrao' })).toBeVisible();
-        await page.getByRole('button', { name: 'Adicionar amigo' }).click();
+        // Localiza o cartao pelo nome e pelo nickname, sem depender de como o avatar e exibido.
+        const pedroCard = page.getByRole('link')
+            .filter({ has: page.getByRole('heading', { name: 'Pedro Santos', exact: true }) })
+            .filter({ hasText: '@pedrao' });
+        await expect(pedroCard).toBeVisible();
+        await pedroCard.getByRole('button', { name: 'Adicionar amigo' }).click();
 
-        await expect(page.getByRole('button', { name: 'Solicitacao pendente' })).toBeVisible();
+        await expect(pedroCard.getByRole('button', { name: 'Solicitacao pendente' })).toBeVisible();
     });
 
     test('Aceitar convite', async ({page}) => {
