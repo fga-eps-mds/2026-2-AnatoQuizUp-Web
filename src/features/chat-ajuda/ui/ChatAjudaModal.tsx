@@ -52,11 +52,11 @@ export const ChatAjudaModal = ({ onClose, questaoId }: ChatAjudaModalProps) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <dialog
-        open
+      <div
+        role="dialog"
         aria-modal="true"
         aria-labelledby="chat-ajuda-title"
-        className="m-0 flex max-h-[85vh] w-full max-w-md flex-col rounded-lg bg-white p-0 shadow-2xl"
+        className="flex max-h-[85vh] w-full max-w-md flex-col rounded-lg bg-white shadow-2xl"
       >
         <header className="flex items-center justify-between border-b border-[#E2E8F0] px-5 py-4">
           <div className="flex items-center gap-2">
@@ -121,7 +121,7 @@ export const ChatAjudaModal = ({ onClose, questaoId }: ChatAjudaModalProps) => {
             </div>
           )}
         </div>
-      </dialog>
+      </div>
     </div>
   );
 };
