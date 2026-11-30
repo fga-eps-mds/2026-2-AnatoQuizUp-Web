@@ -13,7 +13,7 @@ Antes de executar os testes E2E, certifique-se de que:
 npx playwright install
 ```
 
-Além disso, os repositórios que compõem a aplicação (**Web**, **BFF**, **User Service** e **Quiz Service**) devem possuir suas imagens Docker construídas localmente utilizando a tag `local`, conforme descrito na próxima seção.
+Além disso, os repositórios que compõem a aplicação (**Web**, **BFF**, **User Service**, **Quiz Service** e **ChatbotOSCE**) devem possuir suas imagens Docker construídas localmente utilizando a tag `local`, conforme descrito na próxima seção.
 
 ---
 
@@ -37,6 +37,7 @@ As seguintes imagens devem estar disponíveis:
 | BFF          | `anatoquizup-bff:local`     |
 | User Service | `anatoquizup-backend:local` |
 | Quiz Service | `anatoquizup-quiz:local`    |
+| ChatbotOSCE  | `anatoquizup-chatbot-osce:local` |
 
 Caso alguma dessas imagens não exista, o ambiente E2E não será iniciado corretamente.
 
@@ -52,6 +53,7 @@ docker/
 ├── docker-compose.e2e.yml
 └── envs
     ├── .env.e2e.bff
+    ├── .env.e2e.chatbot
     ├── .env.e2e.quiz
     ├── .env.e2e.user
     └── .env.e2e.web
@@ -80,6 +82,10 @@ Configuração específica do serviço de Quiz.
 ### `envs/.env.e2e.bff`
 
 Configuração específica do BFF.
+
+### `envs/.env.e2e.chatbot`
+
+Configuração específica do ChatbotOSCE. Ele usa a Gemini falsa (`docker/gemini-fake`), que responde sempre igual: os testes não gastam cota nem dependem da API do Google, e nenhuma chave real é necessária.
 
 ### `envs/.env.e2e.web`
 
