@@ -6,6 +6,13 @@ export type AtualizarDadosPessoaisPayload = {
   nickname: string;
 };
 
+// Payload de atualizacao dos dados academicos, com as opcoes do cadastro.
+export type AtualizarDadosAcademicosPayload = {
+  instituicao: string;
+  curso: string;
+  periodo: string;
+};
+
 // Payload de troca de senha.
 export type AlterarSenhaPayload = {
   senhaAtual: string;

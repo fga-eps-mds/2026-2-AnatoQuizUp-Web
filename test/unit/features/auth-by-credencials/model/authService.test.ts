@@ -226,6 +226,26 @@ describe('loginWithCredencials', () => {
     });
   });
 
+  it('maps the period saved by the sign-up options ("5o Periodo") to its number', async () => {
+    const { getAuthenticatedUser } = await loadService(false);
+    getMock.mockResolvedValueOnce({
+      data: {
+        dados: {
+          usuario: {
+            id: 'user-1',
+            nome: 'Aluno Cadastrado',
+            email: 'aluno@unb.br',
+            papel: 'ALUNO',
+            status: 'ATIVO',
+            periodo: '5o Periodo',
+          },
+        },
+      },
+    });
+
+    await expect(getAuthenticatedUser()).resolves.toMatchObject({ period: 5 });
+  });
+
   it('throws a friendly message when the backend is unreachable', async () => {
     const { loginWithCredencials } = await loadService(false);
     postMock.mockRejectedValueOnce({ isAxiosError: true });

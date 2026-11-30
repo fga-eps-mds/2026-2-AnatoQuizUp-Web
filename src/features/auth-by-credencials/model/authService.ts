@@ -61,12 +61,13 @@ const mapStatusToUserStatus = (status: BackendStatus): User['status'] => (
   status === 'ATIVO' ? 'ACTIVE' : 'INACTIVE'
 );
 
-// Converte o periodo (string) em numero, ou null quando ausente/invalido.
+// Converte o periodo em numero, ou null quando ausente/invalido. Aceita tanto o
+// numero puro ("5") quanto o formato das opcoes do cadastro ("5o Periodo").
 const mapPeriodo = (periodo?: string | null): number | null => {
   if (!periodo) return null;
 
-  const parsedPeriodo = Number(periodo);
-  return Number.isNaN(parsedPeriodo) ? null : parsedPeriodo;
+  const numero = /^\s*(\d+)/.exec(periodo);
+  return numero ? Number(numero[1]) : null;
 };
 
 /**
