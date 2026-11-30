@@ -188,7 +188,7 @@ describe('PersonalizarPerfilPage', () => {
 
     renderWithProviders(<PersonalizarPerfilPage />);
 
-    expect(screen.getByText('Personalizar avatar')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Personalizar perfil' })).toBeInTheDocument();
     
     await waitFor(() => {
       expect(screen.getByText('Bronze')).toBeInTheDocument();

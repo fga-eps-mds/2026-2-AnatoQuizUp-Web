@@ -30,6 +30,7 @@ function renderRoutes() {
     <Route path="/aluno/perfil" element={<PerfilAlunoPage />} />
     <Route path="/aluno/perfil/avatar" element={<AvatarPage />} />
     <Route path="/aluno/perfil/editar" element={<div>Editar informações</div>} />
+    <Route path="/aluno/perfil/personalizar" element={<div>Tela de personalização</div>} />
   </Routes></MemoryRouter>);
 }
 
@@ -111,6 +112,14 @@ test('shows unavailable fields honestly and keeps the edit action', async () => 
   expect(screen.getAllByText('Não informado')).toHaveLength(3);
   await user.click(screen.getByRole('button', { name: 'Editar dados pessoais' }));
   expect(screen.getByText('Editar informações')).toBeInTheDocument();
+});
+
+test('opens the profile personalization from the "Personalizar perfil" button', async () => {
+  const user = userEvent.setup();
+  renderRoutes();
+  expect(screen.queryByRole('button', { name: 'Personalizar avatar' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Personalizar perfil' }));
+  expect(screen.getByText('Tela de personalização')).toBeInTheDocument();
 });
 
 test('shows the edit pencil on the personal data card, not on the avatar card', async () => {

@@ -177,7 +177,7 @@ export const PerfilAlunoPage = ({ previewUser }: { previewUser?: User } = {}) =>
             <p className="profile-level-total">{progressoXp.xpTotal.toLocaleString('pt-BR')} XP acumulados</p>
             <BarraNivel progresso={progressoXp} />
           </div>}
-          <button className="profile-customize-link" type="button" onClick={() => navigate('/aluno/perfil/personalizar')}>Personalizar avatar</button>
+          <button className="profile-customize-link" type="button" onClick={() => navigate('/aluno/perfil/personalizar')}>Personalizar perfil</button>
           <PerformanceStrip data={performance} onNavigate={navigate} />
         </section>
         <section className="profile-data-card profile-status-card"><h3>Status da conta</h3><div><span>Acesso</span><strong className={user.status === 'ACTIVE' ? 'profile-active' : 'profile-inactive'}>{user.status === 'ACTIVE' ? 'ATIVO' : 'INATIVO'}</strong></div></section>
