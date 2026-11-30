@@ -261,7 +261,7 @@ export const ProfileIdentityCard = ({
                 className="inline-flex items-center gap-2 rounded-lg bg-[#14b8a6] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#0d9488]"
               >
                 <Plus size={14} aria-hidden="true" />
-                Personalizar avatar
+                Personalizar perfil
               </button>
             )}
             {onEditar && (

@@ -22,7 +22,7 @@
 .profile-performance button:hover{background:#f4fbfa}
 .profile-performance strong{font-size:24px;line-height:1;color:#17264a}
 .profile-performance span{font-size:14px;color:#7d879d}
-.profile-data-card{padding:24px 28px}
+.profile-data-card{position:relative;padding:24px 28px}
 .profile-data-card h3{margin:0 0 18px;color:#7d879d;text-transform:uppercase;font-size:14px;font-weight:650}
 .profile-details-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 28px;margin:0}
 .profile-detail{min-width:0}
