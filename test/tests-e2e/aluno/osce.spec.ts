@@ -128,7 +128,7 @@ const enviar = async (page: Page, texto: string) => {
 const modalEncerramento = (page: Page) =>
   page.getByRole('dialog', { name: 'Encerrar e ver avaliação?' });
 
-test('aluno escolhe um cenário, conversa com o paciente e vê o feedback da rubrica', async ({
+test('aluno escolhe um cenário, conversa com o paciente e vê o feedback da rubrica', { tag: '@mock' }, async ({
   page,
 }) => {
   await mockarBffOsce(page);
@@ -155,7 +155,7 @@ test('aluno escolhe um cenário, conversa com o paciente e vê o feedback da rub
   await expect(feedback.getByText('2 / 2 pts', { exact: true })).toBeVisible();
 });
 
-test.describe('US24: contextualização e encerramento do atendimento', () => {
+test.describe('US24: contextualização e encerramento do atendimento', { tag: '@mock' }, () => {
   test('card do caso mostra só título, especialidade e dificuldade, sem o diagnóstico', async ({
     page,
   }) => {
@@ -284,7 +284,7 @@ test.describe('US24: contextualização e encerramento do atendimento', () => {
   });
 });
 
-test.describe('T1.9: falha da IA no chat OSCE', () => {
+test.describe('T1.9: falha da IA no chat OSCE', { tag: '@mock' }, () => {
   test('503 mostra o aviso e "Tentar de novo" reenvia sem duplicar a pergunta', async ({
     page,
   }) => {
