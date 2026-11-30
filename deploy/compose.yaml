@@ -1,0 +1,160 @@
+name: ${COMPOSE_PROJECT_NAME:-anatoquizup}
+
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+x-user: &user
+  <<: *defaults
+  image: ${USER_IMAGE:?Configure USER_IMAGE}
+  env_file: [./env/usuario.env]
+  environment:
+    NODE_ENV: production
+    ANATOQUIZUP_PRODUCTION: "true"
+    PORT: "3333"
+    FRONTEND_PROD_URL: ${PUBLIC_URL:-http://localhost:8080}
+    CORS_ORIGINS: ${PUBLIC_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+  networks: [app, user-data]
+
+x-quiz: &quiz
+  <<: *defaults
+  image: ${QUIZ_IMAGE:?Configure QUIZ_IMAGE}
+  env_file: [./env/quiz.env]
+  environment:
+    NODE_ENV: production
+    ANATOQUIZUP_PRODUCTION: "true"
+    PORT: "3334"
+    STORAGE_ENABLED: "true"
+    STORAGE_AUTO_PROVISION: "false"
+    MINIO_ENDPOINT: http://minio:9000
+    MINIO_API_PORT: "9000"
+    MINIO_PUBLIC_URL: /media
+    PDF_ASSET_BASE_URL: http://web:8080
+    CORS_ORIGINS: ${PUBLIC_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+  networks: [app, quiz-data, storage]
+
+x-node-health: &node-health
+  test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/ready',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 15s
+
+services:
+  db-user:
+    <<: *defaults
+    image: ${POSTGRES_IMAGE:-postgres:18-alpine}
+    env_file: [./env/db-user.env]
+    volumes: [user_data:/var/lib/postgresql]
+    networks: [user-data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  db-quiz:
+    <<: *defaults
+    image: ${POSTGRES_IMAGE:-postgres:18-alpine}
+    env_file: [./env/db-quiz.env]
+    volumes: [quiz_data:/var/lib/postgresql]
+    networks: [quiz-data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  minio:
+    <<: *defaults
+    image: ${MINIO_IMAGE:?Configure MINIO_IMAGE}
+    env_file: [./env/minio.env]
+    command: [server, /data, --console-address, ":9001"]
+    volumes: [minio_data:/data]
+    networks: [storage]
+  storage-init:
+    image: ${MC_IMAGE:?Configure MC_IMAGE}
+    profiles: [tools]
+    restart: "no"
+    env_file: [./env/storage-init.env]
+    entrypoint: [/bin/sh, /scripts/minio-init.sh]
+    volumes: [./scripts/minio-init.sh:/scripts/minio-init.sh:ro]
+    networks: [storage]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  usuario:
+    <<: *user
+    depends_on:
+      db-user: {condition: service_healthy}
+    healthcheck: *node-health
+  quiz:
+    <<: *quiz
+    shm_size: 256mb
+    depends_on:
+      db-quiz: {condition: service_healthy}
+      minio: {condition: service_started}
+    healthcheck: *node-health
+  user-migrate:
+    <<: *user
+    profiles: [tools]
+    restart: "no"
+    command: [node, node_modules/prisma/build/index.js, migrate, deploy]
+  quiz-migrate:
+    <<: *quiz
+    profiles: [tools]
+    restart: "no"
+    command: [node, node_modules/prisma/build/index.js, migrate, deploy]
+  bootstrap-admin:
+    <<: *user
+    profiles: [tools]
+    restart: "no"
+    env_file: [./env/usuario.env, ./env/bootstrap-admin.env]
+    command: [node, scripts/bootstrap-admin.cjs]
+  catalog:
+    <<: *quiz
+    profiles: [tools]
+    restart: "no"
+    command: [node, dist/prisma/seed-catalogo.js]
+  bff:
+    <<: *defaults
+    image: ${BFF_IMAGE:?Configure BFF_IMAGE}
+    env_file: [./env/bff.env]
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      BACKEND_URL: http://usuario:3333
+      QUIZ_SERVICE_URL: http://quiz:3334
+      TRUST_PROXY_HOPS: "1"
+      CORS_ORIGINS: ${PUBLIC_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+    networks: [app]
+    depends_on:
+      usuario: {condition: service_healthy}
+      quiz: {condition: service_healthy}
+    healthcheck: *node-health
+  web:
+    <<: *defaults
+    image: ${WEB_IMAGE:?Configure WEB_IMAGE}
+    ports: ["127.0.0.1:${LOCAL_WEB_PORT:-8080}:8080"]
+    environment:
+      TRUSTED_PROXY_CIDRS: ""
+      RESTRICT_TO_PROXIES: "false"
+    volumes: [./state:/var/run/anatoquizup:ro]
+    networks: [app, storage]
+    depends_on:
+      bff: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+networks:
+  app:
+  user-data: {internal: true}
+  quiz-data: {internal: true}
+  storage: {internal: true}
+volumes:
+  user_data:
+  quiz_data:
+  minio_data:
