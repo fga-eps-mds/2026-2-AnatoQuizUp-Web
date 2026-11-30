@@ -93,6 +93,8 @@ export type ItemAvaliado = {
   justificativa: string;
   pontos: number;
   pontosMaximos: number;
+  // Comentario do professor sobre o item (US27).
+  comentarioFeedback?: string;
 };
 
 export type AvaliacaoOsce = {
@@ -113,6 +115,8 @@ export type AvaliacaoOsce = {
   justificativaNotaGlobal: string;
   aprovado: boolean;
   itensCriticosNaoCumpridos: string[];
+  // Se o caso reprova por item critico. Ausente (ChatbotOSCE anterior a US27) vale true.
+  itemCriticoReprova?: boolean;
   // true quando checklist e nota global discordam demais: pede revisao humana.
   divergente: boolean;
 };

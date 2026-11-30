@@ -5,20 +5,32 @@ import {
   atualizarCasoOsce,
   buscarCasoOscePorId,
   criarCasoOsce,
+  salvarChecklist,
+  salvarConfiguracaoAvaliacao,
 } from '../../../../features/manage-casos-osce/model/casoOsceService';
+import {
+  criarConfiguracaoVazia,
+  regrasNotaEmBranco,
+  validarRegrasNota,
+} from '../../../../features/manage-casos-osce/model/regrasNota';
 import type {
   CasoOsce,
   CasoOsceDificuldade,
   CasoOsceFormValues,
+  ConfiguracaoAvaliacao,
   ExameCasoOsce,
+  ItemChecklist,
 } from '../../../../features/manage-casos-osce/model/types';
+import { ChecklistAvaliacao } from '../../../../features/manage-casos-osce/ui/ChecklistAvaliacao';
+import { LiberacaoResultado } from '../../../../features/manage-casos-osce/ui/LiberacaoResultado';
+import { RegrasNota } from '../../../../features/manage-casos-osce/ui/RegrasNota';
 import { CampoComIA } from '../../../../features/melhorar-texto-ia/ui/CampoComIA';
 
 // Editor do caso OSCE (US26): pagina propria em 4 passos (padrao do prototipo da
 // Doc#197), substituindo o modal anterior. /novo cria o rascunho e redireciona
-// para /:id/editar; a partir dai sempre edita pelo id. Passos 1-3 tem autosave
-// (payloadDoPasso) no Quiz-Service; o passo 4 (Avaliacao) ainda nao tem contrato
-// definido no backend, entao fica so como espaco reservado no stepper.
+// para /:id/editar; a partir dai sempre edita pelo id. Todos os passos salvam no
+// Quiz-Service: 1-3 pelo payloadDoPasso e o 4 (Avaliacao, US27) pelos endpoints
+// de checklist e de regras de nota.
 
 const STEPS = ['Dados gerais', 'Contextualização', 'Roteiro do paciente', 'Avaliação'];
 const TOTAL_STEPS = STEPS.length;
@@ -62,8 +74,7 @@ const casoParaFormValues = (caso: CasoOsce): CasoOsceFormValues => ({
   exames: caso.exames,
 });
 
-// Payload de cada passo: so os campos daquele passo (autosave parcial). O passo
-// 4 (Avaliacao) nao tem campos proprios ainda, entao nao tem payload.
+// Payload dos passos 1-3: so os campos daquele passo (autosave parcial).
 const payloadDoPasso = (values: CasoOsceFormValues, passo: number) => {
   if (passo === 1) {
     return {
@@ -153,6 +164,8 @@ export const CasoOsceEditorPage = () => {
   const [formValues, setFormValues] = useState<CasoOsceFormValues>(emptyFormValues);
   // Chaves estaveis pros itens de `exames` (o payload do backend nao tem id).
   const [exameChaves, setExameChaves] = useState<string[]>([]);
+  const [itensChecklist, setItensChecklist] = useState<ItemChecklist[]>([]);
+  const [configuracao, setConfiguracao] = useState<ConfiguracaoAvaliacao>(criarConfiguracaoVazia);
   const [step, setStep] = useState(1);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [status, setStatus] = useState<CasoOsce['status']>('RASCUNHO');
@@ -180,6 +193,8 @@ export const CasoOsceEditorPage = () => {
         if (isMounted) {
           setFormValues(casoParaFormValues(caso));
           setExameChaves(caso.exames.map(() => crypto.randomUUID()));
+          setItensChecklist(caso.itensChecklist ?? []);
+          setConfiguracao(caso.configuracaoAvaliacao ?? criarConfiguracaoVazia());
           setEditingId(caso.id);
           setStatus(caso.status);
         }
@@ -220,17 +235,34 @@ export const CasoOsceEditorPage = () => {
     setExameChaves((atual) => [...atual, crypto.randomUUID()]);
   };
 
-  // Autosave do passo (so os passos 1-3 tem campos proprios).
-  const salvarPasso = async (passo: number) => {
-    if (!editingId || passo > 3) return;
+  // Passo 4: o checklist e as regras de nota tem endpoints separados.
+  const salvarAvaliacao = async (casoId: string) => {
+    await salvarChecklist(casoId, itensChecklist);
+
+    if (regrasNotaEmBranco(configuracao)) return;
+
+    const erroRegras = validarRegrasNota(configuracao);
+    if (erroRegras) throw new Error(erroRegras);
+    await salvarConfiguracaoAvaliacao(casoId, configuracao);
+  };
+
+  // Autosave do passo. Devolve false quando nao foi possivel salvar.
+  const salvarPasso = async (passo: number): Promise<boolean> => {
+    if (!editingId) return true;
 
     setIsSaving(true);
     setError('');
 
     try {
-      await atualizarCasoOsce(editingId, payloadDoPasso(formValues, passo));
+      if (passo === TOTAL_STEPS) {
+        await salvarAvaliacao(editingId);
+      } else {
+        await atualizarCasoOsce(editingId, payloadDoPasso(formValues, passo));
+      }
+      return true;
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Não foi possível salvar o rascunho.');
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -242,15 +274,22 @@ export const CasoOsceEditorPage = () => {
   };
 
   const voltarPasso = () => {
+    // Os passos 1-3 mantem o estado em memoria; o 4 ja salva ao voltar.
+    if (step === TOTAL_STEPS) void salvarPasso(step);
     setStep((atual) => Math.max(atual - 1, 1));
   };
 
-  const cancelar = () => {
-    void salvarPasso(step);
-    void navigate('/professor/osce');
+  // No passo 4, so sai da tela se a avaliacao foi salva, para nada se perder.
+  const concluir = async () => {
+    if (await salvarPasso(step)) void navigate('/professor/osce');
   };
 
-  const concluir = () => {
+  const cancelar = () => {
+    if (step === TOTAL_STEPS) {
+      void concluir();
+      return;
+    }
+    void salvarPasso(step);
     void navigate('/professor/osce');
   };
 
@@ -505,16 +544,14 @@ export const CasoOsceEditorPage = () => {
 
             {step === 4 ? (
               <div className="space-y-4 px-5 py-5">
-                <div className="rounded-lg border border-dashed border-[#c8d6f8] bg-[#f8f9fc] p-4 text-xs leading-5 text-[#4a5578]">
-                  <p className="font-bold text-[#0b1840]">Checklist e nota (apenas visual, sem funcionalidade)</p>
-                  <p className="mt-1">
-                    Este passo é só uma pré-visualização do próximo formulário: ainda não salva nada
-                    nem depende do que o professor preencher aqui. A rubrica de avaliação (itens do
-                    checklist e nota global) fica para a US27, quando o contrato com o Quiz-Service
-                    for definido. Por enquanto, o rascunho já salvo nos passos anteriores é
-                    suficiente para concluir o cadastro.
-                  </p>
-                </div>
+                <ChecklistAvaliacao itens={itensChecklist} onChange={setItensChecklist} />
+                <RegrasNota value={configuracao} onChange={setConfiguracao} />
+                <LiberacaoResultado
+                  liberar={configuracao.liberarResultado}
+                  onChange={(liberarResultado) =>
+                    setConfiguracao((atual) => ({ ...atual, liberarResultado }))
+                  }
+                />
               </div>
             ) : null}
           </div>
@@ -551,7 +588,8 @@ export const CasoOsceEditorPage = () => {
               ) : (
                 <button
                   type="button"
-                  onClick={concluir}
+                  onClick={() => void concluir()}
+                  disabled={isSaving}
                   className="inline-flex h-8 items-center gap-2 rounded-md bg-[#00e5cc] px-5 text-xs font-bold text-[#0b1840]"
                 >
                   <Check size={14} aria-hidden="true" />

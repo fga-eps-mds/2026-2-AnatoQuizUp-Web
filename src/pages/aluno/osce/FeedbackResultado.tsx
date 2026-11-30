@@ -117,8 +117,10 @@ export const FeedbackResultado = ({ avaliacao }: { avaliacao: AvaliacaoOsce }) =
       >
         <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>
-          Item crítico não cumprido — a nota do checklist fica limitada a &quot;Limítrofe&quot;
-          mesmo com bom desempenho no restante: {avaliacao.itensCriticosNaoCumpridos.join('; ')}.
+          {avaliacao.itemCriticoReprova === false
+            ? 'Item crítico não cumprido — neste caso ele não limita a nota, mas merece atenção'
+            : 'Item crítico não cumprido — a nota do checklist fica limitada a "Limítrofe" mesmo com bom desempenho no restante'}
+          : {avaliacao.itensCriticosNaoCumpridos.join('; ')}.
         </span>
       </p>
     )}
@@ -164,6 +166,12 @@ export const FeedbackResultado = ({ avaliacao }: { avaliacao: AvaliacaoOsce }) =
                       {item.justificativa && (
                         <p className="mt-1 text-xs font-medium italic text-[#0A1128]/70">
                           {item.justificativa}
+                        </p>
+                      )}
+                      {item.comentarioFeedback && (
+                        <p className="mt-2 whitespace-pre-wrap rounded border-l-2 border-[#0D9488] bg-white px-2 py-1 text-xs font-medium text-[#0A1128]">
+                          <span className="font-black">Comentário do professor: </span>
+                          {item.comentarioFeedback}
                         </p>
                       )}
                     </div>
