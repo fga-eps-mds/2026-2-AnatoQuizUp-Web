@@ -1,5 +1,9 @@
 import { atualizarUsuarioAutenticadoMock } from '../../auth-by-credencials/model/mockAuthService';
-import type { AlterarSenhaPayload, AtualizarDadosPessoaisPayload } from './types';
+import type {
+  AlterarSenhaPayload,
+  AtualizarDadosAcademicosPayload,
+  AtualizarDadosPessoaisPayload,
+} from './types';
 import { ApelidoEmUsoError, SenhaAtualIncorretaError } from './types';
 
 // Servico falso (mock) de edicao de conta usado em desenvolvimento/testes.
@@ -22,6 +26,19 @@ export const atualizarDadosPessoaisMock = async (
   atualizarUsuarioAutenticadoMock({
     name: nome,
     nickname,
+  });
+};
+
+/** Simula a atualizacao dos dados academicos, refletindo-os no usuario mock. */
+export const atualizarDadosAcademicosMock = async (
+  payload: AtualizarDadosAcademicosPayload,
+): Promise<void> => {
+  const periodo = /^(\d+)/.exec(payload.periodo);
+
+  atualizarUsuarioAutenticadoMock({
+    institution: payload.instituicao,
+    course: payload.curso,
+    period: periodo ? Number(periodo[1]) : null,
   });
 };
 

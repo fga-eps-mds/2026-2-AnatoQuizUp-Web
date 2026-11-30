@@ -188,6 +188,82 @@ describe('editarContaService', () => {
     expect(patchMock).not.toHaveBeenCalled();
   });
 
+  it('atualiza dados academicos pela API', async () => {
+    const { atualizarDadosAcademicos } = await loadService(false);
+    patchMock.mockResolvedValueOnce({ data: { mensagem: 'ok' } });
+    const payload = { instituicao: 'Universidade de Brasilia', curso: 'Medicina', periodo: '6o Periodo' };
+
+    await atualizarDadosAcademicos(payload);
+
+    expect(patchMock).toHaveBeenCalledWith('/usuarios/eu/dados-academicos', payload);
+  });
+
+  it('repassa a mensagem do backend ao falhar nos dados academicos', async () => {
+    const { atualizarDadosAcademicos } = await loadService(false);
+    patchMock.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 400, data: { erro: { mensagem: 'Dados invalidos.' } } },
+    });
+
+    await expect(atualizarDadosAcademicos({
+      instituicao: 'x',
+      curso: 'y',
+      periodo: 'z',
+    })).rejects.toThrow('Dados invalidos.');
+  });
+
+  it('usa mensagens genericas nos dados academicos sem resposta util', async () => {
+    const { atualizarDadosAcademicos } = await loadService(false);
+    const payload = { instituicao: 'x', curso: 'y', periodo: 'z' };
+
+    patchMock.mockRejectedValueOnce(new Error('falha js'));
+    await expect(atualizarDadosAcademicos(payload))
+      .rejects.toThrow('Nao foi possivel salvar seus dados academicos. Tente novamente.');
+
+    patchMock.mockRejectedValueOnce({ isAxiosError: true });
+    await expect(atualizarDadosAcademicos(payload))
+      .rejects.toThrow('Nao foi possivel conectar ao servidor. Tente novamente.');
+
+    patchMock.mockRejectedValueOnce({ isAxiosError: true, response: { status: 500, data: {} } });
+    await expect(atualizarDadosAcademicos(payload))
+      .rejects.toThrow('Nao foi possivel salvar seus dados academicos. Tente novamente.');
+  });
+
+  it('usa mock de dados academicos quando mocks estao ativos', async () => {
+    const { atualizarDadosAcademicos } = await loadService(true);
+    const { getAuthenticatedUserMock } = await import(
+      '../../../../../src/features/auth-by-credencials/model/mockAuthService'
+    );
+
+    await atualizarDadosAcademicos({
+      instituicao: 'Universidade de Brasilia',
+      curso: 'Enfermagem',
+      periodo: '7o Periodo',
+    });
+
+    await expect(getAuthenticatedUserMock()).resolves.toMatchObject({
+      institution: 'Universidade de Brasilia',
+      course: 'Enfermagem',
+      period: 7,
+    });
+    expect(patchMock).not.toHaveBeenCalled();
+  });
+
+  it('mock de dados academicos aceita "Nao se aplica" sem periodo numerico', async () => {
+    const { atualizarDadosAcademicos } = await loadService(true);
+    const { getAuthenticatedUserMock } = await import(
+      '../../../../../src/features/auth-by-credencials/model/mockAuthService'
+    );
+
+    await atualizarDadosAcademicos({
+      instituicao: 'Não se aplica',
+      curso: 'Não se aplica',
+      periodo: 'Não se aplica',
+    });
+
+    await expect(getAuthenticatedUserMock()).resolves.toMatchObject({ period: null });
+  });
+
   it('mock de dados pessoais simula apelido em uso', async () => {
     const { ApelidoEmUsoError, atualizarDadosPessoais } = await loadService(true);
 
