@@ -122,6 +122,14 @@ test('opens the profile personalization from the "Personalizar perfil" button', 
   expect(screen.getByText('Tela de personalização')).toBeInTheDocument();
 });
 
+test('opens the academic data editing from the pencil on the academic data card', async () => {
+  const user = userEvent.setup();
+  renderRoutes();
+  const dadosAcademicos = screen.getByRole('region', { name: 'Dados acadêmicos' });
+  await user.click(within(dadosAcademicos).getByRole('button', { name: 'Editar dados acadêmicos' }));
+  expect(screen.getByText('Editar informações')).toBeInTheDocument();
+});
+
 test('shows the edit pencil on the personal data card, not on the avatar card', async () => {
   const user = userEvent.setup();
   renderRoutes();
