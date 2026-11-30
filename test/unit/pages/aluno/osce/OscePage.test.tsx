@@ -149,7 +149,9 @@ describe('OscePage', () => {
     expect(screen.queryByText(/Carregando casos clínicos/)).not.toBeInTheDocument();
   });
 
-  it('mostra o contexto inicial do caso quando o BFF devolve', async () => {
+  // US24: o card mostra so titulo, especialidade e dificuldade; o contexto fica para a
+  // tela do cenario, mesmo quando o BFF ja devolve o contextoInicial na lista.
+  it('nao mostra o contexto inicial no card da lista', async () => {
     listarMock.mockResolvedValue([
       {
         ...CENARIOS[0],
@@ -165,8 +167,9 @@ describe('OscePage', () => {
 
     render(<OscePage />);
 
-    expect(await screen.findByText(/Pronto-socorro de um hospital geral/)).toBeInTheDocument();
-    expect(screen.getByText(/Paciente: 58 anos, Masculino/)).toBeInTheDocument();
+    expect(await screen.findByText(CENARIOS[0].titulo)).toBeInTheDocument();
+    expect(screen.queryByText(/Pronto-socorro de um hospital geral/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Paciente: 58 anos/)).not.toBeInTheDocument();
   });
 
   it('avisa quando a lista de casos falha', async () => {
