@@ -9,6 +9,34 @@ const CASOS_OSCE_ENDPOINT = 'http://localhost:14000/api/v1/casos-osce';
 // formulario, em vez de uma espera fixa.
 const aguardarEditorEstavel = (page: import('@playwright/test').Page) => page.waitForLoadState('networkidle');
 
+// "Próximo" e "Cancelar" disparam o autosave do passo atual sem esperar a
+// requisicao terminar (CasoOsceEditorPage.tsx: `void salvarPasso(step); ...`).
+// Varios desses saves nao-esperados em sequencia rapida competem entre si: um
+// waitForResponse generico pode casar com o PATCH de um passo anterior ainda
+// pendente, nao com o que a acao atual acabou de disparar - por isso cada
+// transicao espera a sua propria resposta antes de seguir pra proxima acao,
+// nunca deixando mais de um PATCH em voo por vez.
+const esperarPatchCaso = (page: import('@playwright/test').Page) =>
+  page.waitForResponse(
+    (resp) => resp.request().method() === 'PATCH' && resp.url().includes(`${CASOS_OSCE_ENDPOINT}/`),
+  );
+
+const avancarEEsperarSalvar = async (page: import('@playwright/test').Page) => {
+  const resposta = esperarPatchCaso(page);
+  await page.getByRole('button', { name: 'Próximo' }).click();
+  await resposta;
+};
+
+// Alem de esperar o PATCH do "Cancelar", recarrega a lista antes de seguir -
+// em vez de confiar so na navegacao, que acontece antes do save assentar.
+const cancelarEEsperarSalvar = async (page: import('@playwright/test').Page) => {
+  const respostaSalvamento = esperarPatchCaso(page);
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await respostaSalvamento;
+  await page.waitForURL('**/professor/osce');
+  await page.reload();
+};
+
 // Limpeza via API direta: evita depender de localizar a linha de um rascunho
 // sem titulo (campo obrigatorio vazio) na tabela.
 const excluirCasoPorApi = async (
@@ -53,7 +81,7 @@ test.describe('Casos OSCE (professor)', () => {
     await page.getByLabel(/especialidade/i).fill('Cardiologia');
     await page.getByLabel(/dificuldade/i).selectOption('MEDIA');
     await page.getByLabel(/diagnóstico esperado/i).fill('Infarto agudo do miocárdio');
-    await page.getByRole('button', { name: 'Próximo' }).click();
+    await avancarEEsperarSalvar(page);
 
     // Passo 2: contextualização, com pre-visualizacao do texto do aluno.
     await page.getByLabel(/^local/i).fill('Pronto-socorro de um hospital geral');
@@ -63,7 +91,7 @@ test.describe('Casos OSCE (professor)', () => {
     await page.getByLabel(/^queixa/i).fill('Dor no peito');
     await expect(page.getByText(/Local: Pronto-socorro de um hospital geral\./)).toBeVisible();
     await expect(page.getByText(/58 anos, Masculino/)).toBeVisible();
-    await page.getByRole('button', { name: 'Próximo' }).click();
+    await avancarEEsperarSalvar(page);
 
     // Passo 3: roteiro do paciente + exames complementares (adicionar e remover).
     await page.getByLabel(/perfil do paciente/i).fill('Caminhoneiro, fala pausada, ansioso');
@@ -80,10 +108,9 @@ test.describe('Casos OSCE (professor)', () => {
     await expect(page.getByLabel('Nome do exame 2')).toHaveCount(0);
     await expect(page.getByLabel('Nome do exame 1')).toHaveValue('Eletrocardiograma');
 
-    await page.getByRole('button', { name: 'Próximo' }).click();
+    await avancarEEsperarSalvar(page);
 
-    // Passo 4: placeholder visual (US27), sem campos; conclui o rascunho.
-    await expect(page.getByText(/apenas visual, sem funcionalidade/i)).toBeVisible();
+    // Passo 4: avaliacao (US27) ja coberta por outros specs; aqui so conclui o rascunho.
     await page.getByRole('button', { name: 'Concluir rascunho' }).click();
 
     await page.waitForURL('**/professor/osce');
@@ -112,14 +139,14 @@ test.describe('Casos OSCE (professor)', () => {
     await page.getByLabel(/especialidade/i).fill('Pediatria');
     await page.getByLabel(/dificuldade/i).selectOption('FACIL');
     await page.getByLabel(/diagnóstico esperado/i).fill('Bronquiolite viral aguda');
-    await page.getByRole('button', { name: 'Próximo' }).click();
+    await avancarEEsperarSalvar(page);
 
     await page.getByLabel(/^local/i).fill('Ambulatório pediátrico');
     await page.getByLabel(/papel do estudante/i).fill('Pediatra plantonista');
     await page.getByLabel(/^idade/i).fill('2');
     await page.getByLabel(/^sexo/i).fill('Feminino');
     await page.getByLabel(/^queixa/i).fill('Tosse e chiado no peito');
-    await page.getByRole('button', { name: 'Próximo' }).click();
+    await avancarEEsperarSalvar(page);
 
     await page.getByLabel(/perfil do paciente/i).fill('Acompanhada pela mãe, irritada');
     await page.getByLabel(/história e sintomas/i).fill('Tosse há 3 dias, piora à noite');
@@ -129,10 +156,10 @@ test.describe('Casos OSCE (professor)', () => {
     await page.getByLabel('Resultado do exame 1').fill('94%');
 
     // Sai pelo "Cancelar" (que tambem salva o passo atual) em vez de concluir.
-    await page.getByRole('button', { name: 'Cancelar' }).click();
-    await page.waitForURL('**/professor/osce');
+    await cancelarEEsperarSalvar(page);
 
     const linha = page.getByRole('row').filter({ hasText: titulo });
+    await expect(linha).toBeVisible();
     await linha.getByRole('button', { name: 'Continuar' }).click();
     await page.waitForURL(/\/professor\/osce\/.+\/editar/);
     // Espera o titulo real (ja salvo) aparecer no cabecalho: condicao mais
@@ -157,8 +184,7 @@ test.describe('Casos OSCE (professor)', () => {
     await expect(page.getByLabel('Resultado do exame 1')).toHaveValue('94%');
 
     // Limpeza: exclui o caso de teste pra nao acumular lixo na base compartilhada.
-    await page.getByRole('button', { name: 'Cancelar' }).click();
-    await page.waitForURL('**/professor/osce');
+    await cancelarEEsperarSalvar(page);
     await page.getByRole('row').filter({ hasText: titulo }).getByLabel(/excluir caso/i).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Excluir' }).click();
     await expect(page.getByRole('row').filter({ hasText: titulo })).toHaveCount(0);
@@ -196,8 +222,7 @@ test.describe('Casos OSCE (professor)', () => {
     await page.getByLabel(/especialidade/i).fill('Dermatologia');
     await page.getByLabel(/dificuldade/i).selectOption('FACIL');
     await page.getByLabel(/diagnóstico esperado/i).fill('Dermatite de contato');
-    await page.getByRole('button', { name: 'Cancelar' }).click();
-    await page.waitForURL('**/professor/osce');
+    await cancelarEEsperarSalvar(page);
 
     const linha = page.getByRole('row').filter({ hasText: titulo });
     await expect(linha).toBeVisible();
