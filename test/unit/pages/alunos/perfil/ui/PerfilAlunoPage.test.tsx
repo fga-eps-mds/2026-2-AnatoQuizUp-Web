@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { useAuth } from '../../../../../../src/app/providers/AuthProvider';
@@ -109,6 +109,16 @@ test('shows unavailable fields honestly and keeps the edit action', async () => 
   const user = userEvent.setup();
   renderRoutes();
   expect(screen.getAllByText('Não informado')).toHaveLength(3);
-  await user.click(screen.getAllByRole('button', { name: 'Editar informações' })[0]);
+  await user.click(screen.getByRole('button', { name: 'Editar dados pessoais' }));
+  expect(screen.getByText('Editar informações')).toBeInTheDocument();
+});
+
+test('shows the edit pencil on the personal data card, not on the avatar card', async () => {
+  const user = userEvent.setup();
+  renderRoutes();
+  const identidade = screen.getByRole('region', { name: 'Identidade do aluno' });
+  expect(within(identidade).queryByRole('button', { name: /editar/i })).not.toBeInTheDocument();
+  const dadosPessoais = screen.getByRole('region', { name: 'Dados pessoais' });
+  await user.click(within(dadosPessoais).getByRole('button', { name: 'Editar dados pessoais' }));
   expect(screen.getByText('Editar informações')).toBeInTheDocument();
 });

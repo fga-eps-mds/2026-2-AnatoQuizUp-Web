@@ -169,7 +169,6 @@ export const PerfilAlunoPage = ({ previewUser }: { previewUser?: User } = {}) =>
     <div className="profile-layout">
       <div className="profile-left">
         <section className="profile-identity-card" aria-label="Identidade do aluno">
-          <button className="profile-edit-button" type="button" aria-label="Editar informações" onClick={() => navigate('/aluno/perfil/editar')}><Pencil size={20} /></button>
           <div className="profile-avatar-wrap"><AvatarCosmetico identidade={{ nome: user.name, usuarioId: user.id, preferirAvatarCerebro: true }} cosmeticos={cosmeticos} tamanho="lg" /><span className="profile-presence" /></div>
           <h3>Aluno</h3>
           {cosmeticos.TITULO && <span className="profile-equipped-title">{cosmeticos.TITULO.nome}</span>}
@@ -185,7 +184,7 @@ export const PerfilAlunoPage = ({ previewUser }: { previewUser?: User } = {}) =>
         <Link className="profile-avatar-link" to={avatarHref}>Meu avatar <span aria-hidden="true">→</span></Link>
       </div>
       <div className="profile-right">
-        <section className="profile-data-card"><h3>Dados pessoais</h3><dl className="profile-details-grid"><Detail label="E-mail" value={user.email} /><Detail label="Nome completo" value={user.name} /><Detail label="Data de nascimento" value={formatDate(user.birthDate)} /></dl></section>
+        <section className="profile-data-card" aria-labelledby="profile-dados-pessoais"><h3 id="profile-dados-pessoais">Dados pessoais</h3><button className="profile-edit-button" type="button" aria-label="Editar dados pessoais" onClick={() => navigate('/aluno/perfil/editar')}><Pencil size={20} /></button><dl className="profile-details-grid"><Detail label="E-mail" value={user.email} /><Detail label="Nome completo" value={user.name} /><Detail label="Data de nascimento" value={formatDate(user.birthDate)} /></dl></section>
         <section className="profile-data-card"><h3>Dados acadêmicos</h3><dl className="profile-details-grid"><Detail label="Instituição de ensino" value={user.institution} /><Detail label="Curso" value={user.course} /><Detail label="Semestre" value={user.period ? `${user.period}º semestre` : null} /></dl></section>
         <section className="profile-data-card"><h3>Cadastro no sistema</h3><dl className="profile-details-grid"><Detail label="Data do cadastro" value={formatDate(user.createdAt)} /><Detail label="Usuário" value={user.nickname || user.id} /></dl></section>
       </div>
