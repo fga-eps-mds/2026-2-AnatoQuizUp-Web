@@ -19,21 +19,51 @@ import http from "node:http";
 
 const PORTA = Number(process.env.PORT ?? 8080);
 
-const FALA_PADRAO =
-  "Começou faz umas duas horas, doutor. É um aperto no meio do peito.";
+const FALA_PADRAO = "Pode perguntar, doutor. Eu respondo o que souber.";
 const FALA_PEDIDO_EXAME = "Pode pedir, doutor. Quero saber o que eu tenho.";
 
-// Exames que o aluno pode citar no teste, com os apelidos aceitos. O nome exibido
-// so e usado quando o exame NAO e cadastrado no caso.
+// Exames que o aluno pode citar nos testes dos 3 casos, com os apelidos aceitos. A
+// `chave` acha o nome cadastrado no caso (ex.: "tomografia" -> "Tomografia de cranio
+// sem contraste"); o `nome` so aparece quando o caso NAO tem o exame.
 const EXAMES_CONHECIDOS = [
-  { nome: "Eletrocardiograma", apelidos: ["eletrocardiograma", "ecg"] },
-  { nome: "Troponina", apelidos: ["troponina"] },
+  {
+    nome: "Eletrocardiograma",
+    chave: "eletrocardiograma",
+    apelidos: ["eletrocardiograma", "ecg"],
+  },
+  {
+    nome: "Ecocardiograma",
+    chave: "ecocardiograma",
+    apelidos: ["ecocardiograma"],
+  },
+  { nome: "Troponina", chave: "troponina", apelidos: ["troponina"] },
   {
     nome: "Radiografia de tórax",
+    chave: "radiografia",
     apelidos: ["radiografia", "raio-x", "raio x"],
   },
-  { nome: "Ressonância magnética", apelidos: ["ressonancia"] },
-  { nome: "Ecocardiograma", apelidos: ["ecocardiograma"] },
+  { nome: "Tomografia", chave: "tomografia", apelidos: ["tomografia"] },
+  {
+    nome: "Ressonância magnética",
+    chave: "ressonancia",
+    apelidos: ["ressonancia"],
+  },
+  {
+    nome: "Punção lombar",
+    chave: "puncao lombar",
+    apelidos: ["puncao lombar", "liquor"],
+  },
+  { nome: "Hemograma completo", chave: "hemograma", apelidos: ["hemograma"] },
+  {
+    nome: "Ultrassonografia de abdome",
+    chave: "ultrassonografia",
+    apelidos: ["ultrassonografia", "ultrassom"],
+  },
+  {
+    nome: "Exame de urina",
+    chave: "exame de urina",
+    apelidos: ["exame de urina", "eas"],
+  },
 ];
 
 const normalizar = (texto) =>
@@ -72,8 +102,8 @@ const responderPaciente = (corpo, schema) => {
   for (const exame of EXAMES_CONHECIDOS) {
     if (!exame.apelidos.some((apelido) => contemPalavra(fala, apelido)))
       continue;
-    const cadastrado = cadastrados.find(
-      (nome) => normalizar(nome) === normalizar(exame.nome),
+    const cadastrado = cadastrados.find((nome) =>
+      normalizar(nome).includes(exame.chave),
     );
     if (cadastrado) examesSolicitados.push(cadastrado);
     else examesNaoCadastrados.push(exame.nome);
