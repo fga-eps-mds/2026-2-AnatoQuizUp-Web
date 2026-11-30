@@ -151,6 +151,53 @@ services:
       timeout: 3s
       retries: 20
 
+  gemini-fake:
+    image: node:24-alpine
+    container_name: anatoquizup-gemini-fake
+
+    # Gemini falsa do OSCE (ver docker/gemini-fake/server.mjs): respostas fixas
+    # para o ChatbotOSCE, sem gastar cota nem depender da API do Google.
+    command: node /app/server.mjs
+
+    volumes:
+      - ./gemini-fake:/app:ro
+
+    ports:
+      - "8080"
+
+    networks:
+      - anatoquizup-network
+
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://gemini-fake:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  chatbot-osce:
+    image: anatoquizup-chatbot-osce:local
+    container_name: anatoquizup-chatbot-osce
+
+    ports:
+      - "3335"
+
+    networks:
+      - anatoquizup-network
+
+    env_file:
+      - ./.env.e2e
+      - ./envs/.env.e2e.chatbot
+
+    depends_on:
+      gemini-fake:
+        condition: service_healthy
+
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://chatbot-osce:3335/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   bff:
     image: anatoquizup-bff:local
     container_name: anatoquizup-bff
@@ -170,6 +217,9 @@ services:
         condition: service_healthy
 
       backend-quiz:
+        condition: service_healthy
+
+      chatbot-osce:
         condition: service_healthy
 
     healthcheck:
