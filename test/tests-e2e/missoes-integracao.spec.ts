@@ -1,9 +1,14 @@
-import { testAluno as test, expect } from '../../playwright/login.fixtures';
+import { testAlunoMissoes as test, expect } from '../../playwright/login.fixtures';
+import { restaurarAlunoMissoes } from '../../playwright/missoes.e2e';
 
 const api = process.env.E2E_BFF_URL ?? 'http://localhost:14000/api/v1';
 
 type Missao = { id: string; nome: string; tipo: string; progresso: number; meta: number; recompensaXp: number; status: string };
 type Missoes = { missoes: Missao[]; resumo: { total: number } };
+
+// Aluno exclusivo deste teste, zerado antes de cada execucao: as missoes do dia
+// comecam sem progresso, qualquer que seja a ordem dos specs ou o numero de execucoes.
+test.beforeEach(() => restaurarAlunoMissoes());
 
 test('missões são exibidas e avançam após uma resposta real de quiz', async ({ page, request }) => {
   test.setTimeout(90000);

@@ -116,4 +116,15 @@ export const testAlunoComItens = alunoLojaAvatar('aluno-avatar-itens', 'avatar.i
 // Comprou o item legado "Coruja" (60 ATP), removido da loja com reembolso: saldo 100.
 export const testAlunoComItemLegado = alunoLojaAvatar('aluno-loja-legado', 'loja.legado@seed.com');
 
+// Aluno de teste do E2E de integracao das missoes, criado pelo seed E2E do
+// Usuario-Service. Restaurado antes de cada execucao por `restaurarAlunoMissoes()`;
+// nenhum outro teste usa este aluno.
+export const testAlunoMissoes = createLoginFixture({
+  storageName: 'aluno-missoes',
+  email: 'missoes@seed.com',
+  pass: '123456',
+  expectedUrl: '**/aluno/home',
+  expectedText: /Universidade de Brasília/i,
+});
+
 export { expect } from '@playwright/test';
