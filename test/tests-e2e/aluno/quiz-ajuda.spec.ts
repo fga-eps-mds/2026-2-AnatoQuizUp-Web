@@ -109,12 +109,14 @@ test.describe('Modal de Ajuda do quiz (desempenho da questão + saiba mais)', ()
 
     await expect(page.getByText(/^\d+% de acerto · \d+% de erro$/)).toBeVisible();
     const textoPercentual = await page.getByText(/^\d+% de acerto · \d+% de erro$/).textContent();
+    // Acerto e erro sao arredondados separadamente (Math.round) no Quiz-Service,
+    // entao a soma pode ficar em 99/100/101 - tolera essa margem de 1.
     const [, acerto, erro] = textoPercentual?.match(/^(\d+)% de acerto · (\d+)% de erro$/) ?? [];
-    expect(Number(acerto) + Number(erro)).toBe(100);
+    expect(Math.abs(Number(acerto) + Number(erro) - 100)).toBeLessThanOrEqual(1);
 
     await expect(page.getByText(saibaMais)).toBeVisible();
 
-    await expect(page.getByPlaceholderText('Pergunte algo sobre o conteudo...')).toHaveCount(0);
+    await expect(page.getByPlaceholder('Pergunte algo sobre o conteudo...')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Enviar pergunta' })).toHaveCount(0);
     await expect(page.getByText(/aluno ainda nao tem historico suficiente/i)).toHaveCount(0);
 
@@ -184,12 +186,11 @@ test.describe('Modal de Ajuda do quiz (desempenho da questão + saiba mais)', ()
 
     await page.goto(`/aluno/quiz/responder?tema=${encodeURIComponent(tema)}`);
 
-    // A ordem do sorteio nao e garantida: identifica a questao atual pelo enunciado.
+    // A ordem do sorteio nao e garantida: identifica a questao atual pelo enunciado,
+    // esperando o carregamento da rodada (expect faz polling, ao contrario de isVisible()).
     const lerEnunciadoAtual = async () => {
-      for (const enunciado of [enunciado1, enunciado2]) {
-        if (await page.getByText(enunciado).isVisible()) return enunciado;
-      }
-      throw new Error('Nenhuma das questões de teste está visível.');
+      await expect(page.getByText(enunciado1).or(page.getByText(enunciado2))).toBeVisible();
+      return (await page.getByText(enunciado1).isVisible()) ? enunciado1 : enunciado2;
     };
 
     const primeiroEnunciado = await lerEnunciadoAtual();
