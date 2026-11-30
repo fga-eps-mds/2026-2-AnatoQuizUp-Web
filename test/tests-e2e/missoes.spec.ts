@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('aluno consulta missões, vê progresso e pode tentar novamente', async ({ page }) => {
+test('aluno consulta missões, vê progresso e pode tentar novamente', { tag: '@mock' }, async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('access_token', 'teste'));
   let falhar = false;
   await page.route('**/api/v1/**', async (route) => {
