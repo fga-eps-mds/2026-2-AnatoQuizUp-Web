@@ -1,12 +1,20 @@
-// Servico de edicao de conta. Atualiza os dados pessoais (nome/nickname) e a
-// senha do usuario, com tratamento detalhado dos erros do backend para lancar
+// Servico de edicao de conta. Atualiza os dados pessoais (nome/nickname), os dados
+// academicos (instituicao/curso/periodo) e a senha do usuario, com tratamento detalhado dos erros do backend para lancar
 // erros tipados (ApelidoEmUsoError, SenhaAtualIncorretaError) que a UI sabe exibir.
 import axios from 'axios';
 
 import { httpClient } from '../../../shared/api/httpClient';
 import { USE_MOCKS } from '../../../shared/config/env';
-import { alterarSenhaMock, atualizarDadosPessoaisMock } from './mockEditarContaService';
-import type { AlterarSenhaPayload, AtualizarDadosPessoaisPayload } from './types';
+import {
+  alterarSenhaMock,
+  atualizarDadosAcademicosMock,
+  atualizarDadosPessoaisMock,
+} from './mockEditarContaService';
+import type {
+  AlterarSenhaPayload,
+  AtualizarDadosAcademicosPayload,
+  AtualizarDadosPessoaisPayload,
+} from './types';
 import { ApelidoEmUsoError, SenhaAtualIncorretaError } from './types';
 
 // Detalhe de erro por campo { campo, mensagem }.
@@ -131,6 +139,34 @@ export const atualizarDadosPessoais = async (
 };
 
 /**
+ * Atualiza instituicao, curso e periodo do aluno. Falhas viram Error com a mensagem
+ * do backend (ou um texto generico). No-op real em modo mock.
+ * @param payload novos dados academicos, entre as opcoes do cadastro
+ */
+export const atualizarDadosAcademicos = async (
+  payload: AtualizarDadosAcademicosPayload,
+): Promise<void> => {
+  if (USE_MOCKS) {
+    return atualizarDadosAcademicosMock(payload);
+  }
+
+  try {
+    await httpClient.patch('/usuarios/eu/dados-academicos', payload);
+  } catch (err) {
+    if (!axios.isAxiosError(err)) {
+      throw new Error('Nao foi possivel salvar seus dados academicos. Tente novamente.');
+    }
+
+    if (!err.response) {
+      throw new Error('Nao foi possivel conectar ao servidor. Tente novamente.');
+    }
+
+    const mensagem = obterMensagemBackend(obterRespostaErro(err) ?? {});
+    throw new Error(mensagem || 'Nao foi possivel salvar seus dados academicos. Tente novamente.');
+  }
+};
+
+/**
  * Altera a senha do usuario. Em 400 indicando senha atual incorreta lanca
  * SenhaAtualIncorretaError; outras falhas viram Error generico. No-op em mock.
  * @param payload senha atual e nova senha
@@ -170,4 +206,8 @@ export const alterarSenha = async (payload: AlterarSenhaPayload): Promise<void> 
 };
 
 export { ApelidoEmUsoError, SenhaAtualIncorretaError };
-export type { AlterarSenhaPayload, AtualizarDadosPessoaisPayload };
+export type {
+  AlterarSenhaPayload,
+  AtualizarDadosAcademicosPayload,
+  AtualizarDadosPessoaisPayload,
+};

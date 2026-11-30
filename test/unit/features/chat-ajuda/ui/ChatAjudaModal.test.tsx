@@ -1,32 +1,22 @@
 jest.mock('../../../../../src/features/chat-ajuda/chatAjudaService', () => ({
-  buscarDicaAjuda: jest.fn(),
-  enviarPerguntaAjuda: jest.fn(),
+  buscarAjudaQuestao: jest.fn(),
 }));
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import {
-  buscarDicaAjuda,
-  enviarPerguntaAjuda,
-} from '../../../../../src/features/chat-ajuda/chatAjudaService';
+import { buscarAjudaQuestao } from '../../../../../src/features/chat-ajuda/chatAjudaService';
 import { ChatAjudaModal } from '../../../../../src/features/chat-ajuda/ui/ChatAjudaModal';
 
-const buscarDicaAjudaMock = buscarDicaAjuda as jest.Mock;
-const enviarPerguntaAjudaMock = enviarPerguntaAjuda as jest.Mock;
+const buscarAjudaQuestaoMock = buscarAjudaQuestao as jest.Mock;
 
-const renderizar = (onClose = jest.fn()) => {
-  render(
-    <ChatAjudaModal
-      onClose={onClose}
-      questaoAtual={{ tema: 'Sistema Esquelético', dificuldade: 'Fácil', enunciado: 'Qual osso?' }}
-    />,
-  );
-  return { onClose };
+const renderizar = (questaoId = 'questao-1', onClose = jest.fn()) => {
+  const { rerender } = render(<ChatAjudaModal onClose={onClose} questaoId={questaoId} />);
+  return { onClose, rerender };
 };
 
-// Controla manualmente quando a promise de buscarDicaAjuda resolve, para poder
-// observar o estado de carregamento antes de liberar a resposta.
+// Controla manualmente quando a promise de buscarAjudaQuestao resolve, para
+// poder observar o estado de carregamento antes de liberar a resposta.
 const criarPromiseControlavel = <T,>() => {
   let resolve!: (valor: T) => void;
   let reject!: (erro: unknown) => void;
@@ -37,147 +27,101 @@ const criarPromiseControlavel = <T,>() => {
   return { promise, resolve, reject };
 };
 
+const ajudaComDados = {
+  questaoId: 'questao-1',
+  totalRespostas: 10,
+  percentualAcerto: 70,
+  percentualErro: 30,
+  saibaMais: 'Revise **Cranio** com atencao.',
+};
+
 describe('ChatAjudaModal', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  it('mostra o spinner enquanto busca a dica e depois exibe a dica formatada', async () => {
-    const dica = criarPromiseControlavel<string>();
-    buscarDicaAjudaMock.mockReturnValue(dica.promise);
+  it('mostra o spinner enquanto busca a ajuda e depois exibe o percentual de acerto/erro e o saiba mais', async () => {
+    const ajuda = criarPromiseControlavel<typeof ajudaComDados>();
+    buscarAjudaQuestaoMock.mockReturnValue(ajuda.promise);
 
     renderizar();
 
-    expect(screen.getByText('Buscando sua dica...')).toBeInTheDocument();
+    expect(screen.getByText('Carregando dados da questão...')).toBeInTheDocument();
 
-    dica.resolve('Revise **Cranio** com atencao.');
+    ajuda.resolve(ajudaComDados);
 
-    await waitFor(() => expect(screen.queryByText('Buscando sua dica...')).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByText('Carregando dados da questão...')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText('70% de acerto · 30% de erro')).toBeInTheDocument();
     expect(screen.getByText('Cranio', { selector: 'strong' })).toBeInTheDocument();
   });
 
-  it('mostra erro quando a busca da dica falha', async () => {
-    buscarDicaAjudaMock.mockRejectedValue(new Error('Dica indisponivel.'));
-
-    renderizar();
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Dica indisponivel.');
-  });
-
-  it('envia a pergunta ao clicar em enviar e mostra a resposta no historico', async () => {
-    buscarDicaAjudaMock.mockResolvedValue('Dica qualquer.');
-    enviarPerguntaAjudaMock.mockResolvedValue('O femur e o osso mais longo.');
-
-    renderizar();
-    await screen.findByText('Dica qualquer.');
-
-    const textarea = screen.getByPlaceholderText('Pergunte algo sobre o conteudo...');
-    await userEvent.type(textarea, 'Por que o femur e tao grande?');
-    await userEvent.click(screen.getByRole('button', { name: 'Enviar pergunta' }));
-
-    expect(enviarPerguntaAjudaMock).toHaveBeenCalledWith('Por que o femur e tao grande?', {
-      tema: 'Sistema Esquelético',
-      dificuldade: 'Fácil',
-      enunciado: 'Qual osso?',
+  it('mostra um texto claro quando a questao ainda nao tem respostas, em vez de 0%', async () => {
+    buscarAjudaQuestaoMock.mockResolvedValue({
+      ...ajudaComDados,
+      totalRespostas: 0,
+      percentualAcerto: null,
+      percentualErro: null,
     });
-    expect(await screen.findByText('O femur e o osso mais longo.')).toBeInTheDocument();
-    expect(screen.getByText('Por que o femur e tao grande?')).toBeInTheDocument();
-    expect(textarea).toHaveValue('');
-  });
-
-  it('envia a pergunta ao pressionar Enter, mas nao ao pressionar Shift+Enter', async () => {
-    buscarDicaAjudaMock.mockResolvedValue('Dica qualquer.');
-    enviarPerguntaAjudaMock.mockResolvedValue('Resposta.');
 
     renderizar();
-    await screen.findByText('Dica qualquer.');
 
-    const textarea = screen.getByPlaceholderText('Pergunte algo sobre o conteudo...');
-    await userEvent.type(textarea, 'Pergunta');
-
-    fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: true });
-    expect(enviarPerguntaAjudaMock).not.toHaveBeenCalled();
-
-    fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false });
-    expect(enviarPerguntaAjudaMock).toHaveBeenCalledTimes(1);
-    await screen.findByText('Resposta.');
+    expect(
+      await screen.findByText('Ainda não há respostas suficientes para calcular o desempenho desta questão.'),
+    ).toBeInTheDocument();
   });
 
-  it('nao envia pergunta vazia ou só com espacos', async () => {
-    buscarDicaAjudaMock.mockResolvedValue('Dica qualquer.');
+  it('mostra um aviso quando a questao nao tem saiba mais', async () => {
+    buscarAjudaQuestaoMock.mockResolvedValue({ ...ajudaComDados, saibaMais: null });
 
     renderizar();
-    await screen.findByText('Dica qualquer.');
 
-    expect(screen.getByRole('button', { name: 'Enviar pergunta' })).toBeDisabled();
-
-    const textarea = screen.getByPlaceholderText('Pergunte algo sobre o conteudo...');
-    await userEvent.type(textarea, '   ');
-    expect(screen.getByRole('button', { name: 'Enviar pergunta' })).toBeDisabled();
-
-    expect(enviarPerguntaAjudaMock).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText('Esta questão ainda não tem um "saiba mais" cadastrado.'),
+    ).toBeInTheDocument();
   });
 
-  it('mostra erro quando o envio da pergunta falha, sem derrubar a dica', async () => {
-    buscarDicaAjudaMock.mockResolvedValue('Dica qualquer.');
-    enviarPerguntaAjudaMock.mockRejectedValue(new Error('Nao foi possivel responder.'));
+  it('mostra erro quando a busca da ajuda falha', async () => {
+    buscarAjudaQuestaoMock.mockRejectedValue(new Error('Ajuda indisponivel.'));
 
     renderizar();
-    await screen.findByText('Dica qualquer.');
 
-    const textarea = screen.getByPlaceholderText('Pergunte algo sobre o conteudo...');
-    await userEvent.type(textarea, 'Pergunta qualquer');
-    await userEvent.click(screen.getByRole('button', { name: 'Enviar pergunta' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Nao foi possivel responder.');
-    expect(screen.getByText('Dica qualquer.')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ajuda indisponivel.');
   });
 
-  it('desabilita textarea e botao, mostrando o spinner, enquanto envia a pergunta', async () => {
-    buscarDicaAjudaMock.mockResolvedValue('Dica qualquer.');
-    const pergunta = criarPromiseControlavel<string>();
-    enviarPerguntaAjudaMock.mockReturnValue(pergunta.promise);
+  it('busca de novo ao trocar o id da questao', async () => {
+    buscarAjudaQuestaoMock.mockResolvedValueOnce(ajudaComDados);
+    const { rerender, onClose } = renderizar('questao-1');
+    await screen.findByText('70% de acerto · 30% de erro');
 
-    renderizar();
-    await screen.findByText('Dica qualquer.');
+    buscarAjudaQuestaoMock.mockResolvedValueOnce({
+      ...ajudaComDados,
+      questaoId: 'questao-2',
+      percentualAcerto: 40,
+      percentualErro: 60,
+    });
+    rerender(<ChatAjudaModal onClose={onClose} questaoId="questao-2" />);
 
-    const textarea = screen.getByPlaceholderText('Pergunte algo sobre o conteudo...');
-    await userEvent.type(textarea, 'Pergunta qualquer');
-    await userEvent.click(screen.getByRole('button', { name: 'Enviar pergunta' }));
-
-    expect(textarea).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Enviar pergunta' })).toBeDisabled();
-
-    pergunta.resolve('Resposta.');
-    await screen.findByText('Resposta.');
-    expect(textarea).not.toBeDisabled();
+    expect(buscarAjudaQuestaoMock).toHaveBeenNthCalledWith(2, 'questao-2');
+    expect(await screen.findByText('40% de acerto · 60% de erro')).toBeInTheDocument();
   });
 
-  it('ignora novo envio enquanto a pergunta anterior ainda esta em andamento', async () => {
-    buscarDicaAjudaMock.mockResolvedValue('Dica qualquer.');
-    const pergunta = criarPromiseControlavel<string>();
-    enviarPerguntaAjudaMock.mockReturnValue(pergunta.promise);
+  it('nao mostra mais a dica por IA nem o campo de pergunta livre', async () => {
+    buscarAjudaQuestaoMock.mockResolvedValue(ajudaComDados);
 
     renderizar();
-    await screen.findByText('Dica qualquer.');
+    await screen.findByText('70% de acerto · 30% de erro');
 
-    const textarea = screen.getByPlaceholderText('Pergunte algo sobre o conteudo...');
-    await userEvent.type(textarea, 'Pergunta qualquer');
-
-    const enviar = screen.getByRole('button', { name: 'Enviar pergunta' });
-    await userEvent.click(enviar);
-    fireEvent.click(enviar);
-
-    expect(enviarPerguntaAjudaMock).toHaveBeenCalledTimes(1);
-
-    pergunta.resolve('Resposta.');
-    await screen.findByText('Resposta.');
+    expect(screen.queryByPlaceholderText('Pergunte algo sobre o conteudo...')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Enviar pergunta' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/historico insuficiente/i)).not.toBeInTheDocument();
   });
 
   it('fecha ao clicar no botao Fechar, no overlay e ao pressionar Escape', async () => {
-    buscarDicaAjudaMock.mockResolvedValue('Dica qualquer.');
+    buscarAjudaQuestaoMock.mockResolvedValue(ajudaComDados);
     const { onClose } = renderizar();
-    await screen.findByText('Dica qualquer.');
+    await screen.findByText('70% de acerto · 30% de erro');
 
     await userEvent.click(screen.getByRole('button', { name: 'Fechar ajuda' }));
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -190,19 +134,5 @@ describe('ChatAjudaModal', () => {
 
     await userEvent.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(3);
-  });
-
-  it('funciona sem contexto de questao', async () => {
-    buscarDicaAjudaMock.mockResolvedValue('Dica qualquer.');
-    enviarPerguntaAjudaMock.mockResolvedValue('Resposta.');
-
-    render(<ChatAjudaModal onClose={jest.fn()} />);
-    await screen.findByText('Dica qualquer.');
-
-    const textarea = screen.getByPlaceholderText('Pergunte algo sobre o conteudo...');
-    await userEvent.type(textarea, 'Pergunta sem contexto');
-    await userEvent.click(screen.getByRole('button', { name: 'Enviar pergunta' }));
-
-    expect(enviarPerguntaAjudaMock).toHaveBeenCalledWith('Pergunta sem contexto', undefined);
   });
 });

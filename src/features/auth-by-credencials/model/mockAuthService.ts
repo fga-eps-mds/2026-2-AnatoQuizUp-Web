@@ -70,7 +70,7 @@ let authenticatedMockUser: User = STUDENT_USER;
 
 /** Atualiza nome/nickname do usuario mock (simula edicao de dados pessoais). */
 export const atualizarUsuarioAutenticadoMock = (
-  dados: Partial<Pick<User, 'name' | 'nickname'>>,
+  dados: Partial<Pick<User, 'name' | 'nickname' | 'institution' | 'course' | 'period'>>,
 ) => {
   authenticatedMockUser = {
     ...authenticatedMockUser,

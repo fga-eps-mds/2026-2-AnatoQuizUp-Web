@@ -1,34 +1,21 @@
-// Modal de ajuda: mostra a dica de estudo baseada no desempenho do proprio aluno
-// (regra, sem LLM) e permite perguntas livres respondidas pela Gemini API - ver
-// docs/arquitetura/chatbot-ajuda-ia.md.
+// Modal de ajuda: mostra o desempenho (% de acerto/erro) e o "saiba mais" da
+// questao atual do quiz - ver fga-eps-mds/2026-2-AnatoQuizUp-Doc#341.
 import { useEffect, useState } from 'react';
-import { Loader2, MessageCircleQuestion, SendHorizontal, X } from 'lucide-react';
+import { Loader2, MessageCircleQuestion, X } from 'lucide-react';
 
-import { buscarDicaAjuda, enviarPerguntaAjuda, type ContextoQuestaoAjuda } from '../chatAjudaService';
+import { buscarAjudaQuestao, type AjudaQuestao } from '../chatAjudaService';
 import { renderizarTextoComNegrito } from '../../../shared/utils/textoComNegrito';
-
-type TrocaChat = {
-  id: string;
-  pergunta: string;
-  resposta: string;
-};
 
 type ChatAjudaModalProps = {
   onClose: () => void;
-  // Contexto da questao em andamento (quando o modal e aberto durante um quiz),
-  // repassado nas perguntas livres para a Gemini responder sem revelar a resposta certa.
-  questaoAtual?: ContextoQuestaoAjuda;
+  // Id da questao em andamento, usado para buscar o desempenho e o saiba mais dela.
+  questaoId: string;
 };
 
-export const ChatAjudaModal = ({ onClose, questaoAtual }: ChatAjudaModalProps) => {
-  const [dica, setDica] = useState<string | null>(null);
-  const [carregandoDica, setCarregandoDica] = useState(true);
-  const [erroDica, setErroDica] = useState<string | null>(null);
-
-  const [perguntaAtual, setPerguntaAtual] = useState('');
-  const [historico, setHistorico] = useState<TrocaChat[]>([]);
-  const [enviando, setEnviando] = useState(false);
-  const [erroPergunta, setErroPergunta] = useState<string | null>(null);
+export const ChatAjudaModal = ({ onClose, questaoId }: ChatAjudaModalProps) => {
+  const [ajuda, setAjuda] = useState<AjudaQuestao | null>(null);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
 
   // Bloqueia o scroll do body enquanto aberto e fecha o modal ao pressionar Escape.
   useEffect(() => {
@@ -48,29 +35,14 @@ export const ChatAjudaModal = ({ onClose, questaoAtual }: ChatAjudaModalProps) =
   }, [onClose]);
 
   useEffect(() => {
-    buscarDicaAjuda()
-      .then(setDica)
-      .catch((error: Error) => setErroDica(error.message))
-      .finally(() => setCarregandoDica(false));
-  }, []);
-
-  const handleEnviarPergunta = async () => {
-    const pergunta = perguntaAtual.trim();
-    if (!pergunta || enviando) return;
-
-    setEnviando(true);
-    setErroPergunta(null);
-
-    try {
-      const resposta = await enviarPerguntaAjuda(pergunta, questaoAtual);
-      setHistorico((atual) => [...atual, { id: crypto.randomUUID(), pergunta, resposta }]);
-      setPerguntaAtual('');
-    } catch (error) {
-      setErroPergunta((error as Error).message);
-    } finally {
-      setEnviando(false);
-    }
-  };
+    buscarAjudaQuestao(questaoId)
+      .then((resultado) => {
+        setAjuda(resultado);
+        setErro(null);
+      })
+      .catch((error: Error) => setErro(error.message))
+      .finally(() => setCarregando(false));
+  }, [questaoId]);
 
   return (
     <div
@@ -84,7 +56,7 @@ export const ChatAjudaModal = ({ onClose, questaoAtual }: ChatAjudaModalProps) =
         open
         aria-modal="true"
         aria-labelledby="chat-ajuda-title"
-        className="m-0 flex max-h-[85vh] w-full max-w-md flex-col rounded-lg bg-white p-0 shadow-2xl"
+        className="static m-0 flex max-h-[85vh] w-full max-w-md flex-col rounded-lg bg-white shadow-2xl"
       >
         <header className="flex items-center justify-between border-b border-[#E2E8F0] px-5 py-4">
           <div className="flex items-center gap-2">
@@ -104,77 +76,51 @@ export const ChatAjudaModal = ({ onClose, questaoAtual }: ChatAjudaModalProps) =
         </header>
 
         <div className="flex-1 overflow-y-auto p-5">
-          {carregandoDica && (
+          {carregando && (
             <p className="flex items-center gap-2 text-sm font-medium text-[#64748B]">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              Buscando sua dica...
+              Carregando dados da questão...
             </p>
           )}
 
-          {!carregandoDica && erroDica && (
+          {!carregando && erro && (
             <p role="alert" className="text-sm font-medium text-rose-600">
-              {erroDica}
+              {erro}
             </p>
           )}
 
-          {!carregandoDica && !erroDica && dica && (
-            <p className="whitespace-pre-wrap rounded-lg bg-[#F8FAFC] p-3 text-sm font-medium leading-relaxed text-[#0A1128]/80">
-              {renderizarTextoComNegrito(dica)}
-            </p>
-          )}
-
-          {historico.length > 0 && (
-            <ul className="mt-4 flex flex-col gap-3">
-              {historico.map((troca) => (
-                <li key={troca.id} className="flex flex-col gap-1.5">
-                  <p className="self-end rounded-lg bg-[#0D9488] px-3 py-2 text-sm font-medium text-white">
-                    {troca.pergunta}
+          {!carregando && !erro && ajuda && (
+            <div className="flex flex-col gap-4">
+              <div>
+                <h3 className="text-xs font-black uppercase tracking-wide text-[#64748B]">
+                  Desempenho nesta questão
+                </h3>
+                {ajuda.totalRespostas === 0 ? (
+                  <p className="mt-1 text-sm font-medium text-[#0A1128]/80">
+                    Ainda não há respostas suficientes para calcular o desempenho desta questão.
                   </p>
-                  <p className="whitespace-pre-wrap rounded-lg bg-[#F8FAFC] px-3 py-2 text-sm font-medium leading-relaxed text-[#0A1128]/80">
-                    {renderizarTextoComNegrito(troca.resposta)}
+                ) : (
+                  <p className="mt-1 text-sm font-medium text-[#0A1128]/80">
+                    {ajuda.percentualAcerto}% de acerto · {ajuda.percentualErro}% de erro
                   </p>
-                </li>
-              ))}
-            </ul>
-          )}
+                )}
+              </div>
 
-          {erroPergunta && (
-            <p role="alert" className="mt-3 text-sm font-medium text-rose-600">
-              {erroPergunta}
-            </p>
+              <div>
+                <h3 className="text-xs font-black uppercase tracking-wide text-[#64748B]">Saiba mais</h3>
+                {ajuda.saibaMais ? (
+                  <p className="mt-1 whitespace-pre-wrap rounded-lg bg-[#F8FAFC] p-3 text-sm font-medium leading-relaxed text-[#0A1128]/80">
+                    {renderizarTextoComNegrito(ajuda.saibaMais)}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-sm font-medium text-[#0A1128]/80">
+                    Esta questão ainda não tem um "saiba mais" cadastrado.
+                  </p>
+                )}
+              </div>
+            </div>
           )}
         </div>
-
-        <footer className="flex items-end gap-2 border-t border-[#E2E8F0] p-4">
-          <textarea
-            value={perguntaAtual}
-            onChange={(event) => setPerguntaAtual(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey) {
-                event.preventDefault();
-                void handleEnviarPergunta();
-              }
-            }}
-            placeholder="Pergunte algo sobre o conteudo..."
-            rows={1}
-            maxLength={500}
-            disabled={enviando}
-            className="flex-1 resize-none rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm font-medium text-[#0A1128] placeholder:text-[#94A3B8] focus:border-[#0D9488] focus:outline-none disabled:opacity-60"
-          />
-          <button
-            type="button"
-            onClick={handleEnviarPergunta}
-            disabled={!perguntaAtual.trim() || enviando}
-            aria-label="Enviar pergunta"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#0D9488] text-white hover:brightness-95 disabled:opacity-40"
-          >
-            {enviando ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <SendHorizontal className="h-4 w-4" aria-hidden="true" />
-            )}
-          </button>
-        </footer>
       </dialog>
     </div>
   );

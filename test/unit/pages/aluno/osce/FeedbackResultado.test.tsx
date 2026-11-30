@@ -113,6 +113,39 @@ describe('FeedbackResultado', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/Caracteriza a dor/);
   });
 
+  it('explica que o item critico nao limita a nota quando a regra esta desligada', () => {
+    render(
+      <FeedbackResultado
+        avaliacao={avaliacao({
+          itemCriticoReprova: false,
+          itensCriticosNaoCumpridos: ['Caracteriza a dor'],
+        })}
+      />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/não limita a nota/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Caracteriza a dor/);
+    expect(screen.getByRole('alert')).not.toHaveTextContent(/Limítrofe/);
+  });
+
+  it('mostra o comentario do professor no item', () => {
+    render(
+      <FeedbackResultado
+        avaliacao={avaliacao({ itens: [item({ comentarioFeedback: 'Revise a semiologia da dor.' })] })}
+      />,
+    );
+
+    expect(screen.getByText('Comentário do professor:').parentElement).toHaveTextContent(
+      'Revise a semiologia da dor.',
+    );
+  });
+
+  it('nao mostra o bloco de comentario quando o item nao tem um', () => {
+    render(<FeedbackResultado avaliacao={avaliacao()} />);
+
+    expect(screen.queryByText('Comentário do professor:')).not.toBeInTheDocument();
+  });
+
   it('mostra o selo de critico e as duas ancoras de credito do item', () => {
     render(<FeedbackResultado avaliacao={avaliacao({ itens: [item({ critico: true })] })} />);
 

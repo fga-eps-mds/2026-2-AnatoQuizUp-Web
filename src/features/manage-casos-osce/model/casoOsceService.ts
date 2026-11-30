@@ -1,7 +1,6 @@
 import axios from 'axios';
 import { httpClient } from '../../../shared/api/httpClient';
-import type { CasoOsce, SalvarCasoOsce } from './types';
-
+import type { CasoOsce, ConfiguracaoAvaliacao, ItemChecklist, SalvarCasoOsce } from './types';
 // Service do cadastro de casos OSCE (US26): fala direto com /casos-osce no BFF,
 // que so repassa pro Quiz-Service (sem mocks - feature nova, sem equivalente ainda).
 const CASO_OSCE_ENDPOINT = '/casos-osce';
@@ -78,5 +77,43 @@ export const excluirCasoOsce = async (id: string): Promise<void> => {
     await httpClient.delete(`${CASO_OSCE_ENDPOINT}/${id}`);
   } catch (error) {
     throw new Error(extractCasoOsceErrorMessage(error, 'Não foi possível excluir o caso OSCE.'));
+  }
+};
+
+// A API recusa texto vazio ou null nos campos opcionais: eles sao omitidos.
+const textoOpcional = (valor?: string | null) => valor?.trim() || undefined;
+
+// Substitui o checklist inteiro; a posicao de cada item define a ordem (US27).
+export const salvarChecklist = async (id: string, itens: ItemChecklist[]): Promise<CasoOsce> => {
+  try {
+    const { data } = await httpClient.put<ApiSuccessResponse<CasoOsce>>(
+      `${CASO_OSCE_ENDPOINT}/${id}/checklist`,
+      {
+        itens: itens.map((item) => ({
+          ...item,
+          criterioParcial: textoOpcional(item.criterioParcial),
+          comentarioFeedback: textoOpcional(item.comentarioFeedback),
+        })),
+      },
+    );
+    return data.dados;
+  } catch (error) {
+    throw new Error(extractCasoOsceErrorMessage(error));
+  }
+};
+
+// Salva as regras de nota e a liberacao do resultado (US27).
+export const salvarConfiguracaoAvaliacao = async (
+  id: string,
+  configuracao: ConfiguracaoAvaliacao,
+): Promise<CasoOsce> => {
+  try {
+    const { data } = await httpClient.put<ApiSuccessResponse<CasoOsce>>(
+      `${CASO_OSCE_ENDPOINT}/${id}/avaliacao`,
+      configuracao,
+    );
+    return data.dados;
+  } catch (error) {
+    throw new Error(extractCasoOsceErrorMessage(error));
   }
 };

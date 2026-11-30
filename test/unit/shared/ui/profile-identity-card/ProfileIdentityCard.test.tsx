@@ -193,7 +193,7 @@ describe('ProfileIdentityCard', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Personalizar avatar' }));
+    await user.click(screen.getByRole('button', { name: 'Personalizar perfil' }));
 
     expect(onPersonalizar).toHaveBeenCalledTimes(1);
   });
@@ -202,7 +202,7 @@ describe('ProfileIdentityCard', () => {
     render(<ProfileIdentityCard identidade={identidade} onPersonalizar={jest.fn()} />);
 
     expect(
-      screen.queryByRole('button', { name: 'Personalizar avatar' }),
+      screen.queryByRole('button', { name: 'Personalizar perfil' }),
     ).not.toBeInTheDocument();
   });
 
