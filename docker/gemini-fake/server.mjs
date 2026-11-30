@@ -191,7 +191,8 @@ const servidor = http.createServer((requisicao, resposta) => {
         candidates: [{ content: { role: "model", parts: [{ text: texto }] } }],
       });
     } catch (erro) {
-      enviarJson(resposta, 400, { error: { message: String(erro) } });
+      console.error("Erro ao processar requisicao:", erro);
+      enviarJson(resposta, 400, { error: { message: "Requisicao invalida." } });
     }
   });
 });
