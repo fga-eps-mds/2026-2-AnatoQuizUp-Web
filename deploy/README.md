@@ -7,8 +7,16 @@
    os comentários em cada `.env.example` dizem quais.
 2. Defina no shell (ou num `.env` lido pelo `docker compose` na raiz de `deploy/`):
    `USER_IMAGE`, `QUIZ_IMAGE`, `BFF_IMAGE`, `WEB_IMAGE`, `MINIO_IMAGE`, `MC_IMAGE`
-   (ex.: `minio/minio:latest`, `minio/mc:latest`) e, se quiser trocar os
-   defaults, `PUBLIC_URL`/`PUBLIC_ORIGINS`/`LOCAL_WEB_PORT`.
+   e, se quiser trocar os defaults, `PUBLIC_URL`/`PUBLIC_ORIGINS`/`LOCAL_WEB_PORT`.
+   - As 4 imagens da aplicação (Usuario-Service, Quiz-Service, BFF e Web) têm que
+     ser buildadas com `--target production` (ex.: `docker build --target production
+     -t anatoquizup-web:prod .` em cada repo). Sem isso sai o estágio padrão do
+     Dockerfile (o do Railway), que não serve para este compose.
+   - MinIO: as imagens oficiais não baixam mais (`minio/minio` e `minio/mc` no
+     Docker Hub dão `pull access denied`; `quay.io/minio/*` dá 401). Use o build
+     mantido pelo projeto Pigsty (terceiro, mesmo binário AGPL), com tag fixa:
+     `MINIO_IMAGE=pgsty/minio:RELEASE.2026-08-04T00-00-00Z` e
+     `MC_IMAGE=pgsty/mc:RELEASE.2026-12-07T07-00-00Z`.
 3. Suba os bancos primeiro: `docker compose -f compose.yaml up -d db-user db-quiz minio`.
 4. Rode as migrations: `docker compose -f compose.yaml run --rm user-migrate`
    e `docker compose -f compose.yaml run --rm quiz-migrate`.
